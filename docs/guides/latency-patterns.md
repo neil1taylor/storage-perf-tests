@@ -43,7 +43,7 @@ The single most impactful finding from the write latency investigation was the r
 
 All RBD pool benchmarks now use `volumeMode: Block`. CephFS and NFS pools use `volumeMode: Filesystem` (required by their storage backends). The latency numbers in this guide reflect the Block PVC configuration for RBD.
 
-For the full layer-by-layer analysis, see the [ODF Write Latency Investigation Report](../../reports/odf-write-latency-investigation.md).
+For the full layer-by-layer analysis, see the ODF Write Latency Investigation Report.
 
 ## Ceph RBD Replicated: Fast Reads, Expensive Writes
 
@@ -245,7 +245,7 @@ The key difference is **PVC bind time**: Pool CSI binds PVCs almost instantly fr
 
 ## Next Steps
 
-- [ODF Write Latency Investigation](../../reports/odf-write-latency-investigation.md) — Layer-by-layer analysis proving `disk.img` file indirection as the primary write latency bottleneck, and `volumeMode: Block` as the fix
+- ODF Write Latency Investigation — Layer-by-layer analysis proving `disk.img` file indirection as the primary write latency bottleneck, and `volumeMode: Block` as the fix
 - [Understanding Results](understanding-results.md) — How to read all report formats and analysis tips
 - [fio Profiles Reference](../architecture/fio-profiles-reference.md) — What each benchmark profile measures
 - [CephBlockPool Setup](ceph-pool-setup.md) — Image features, VM-optimized settings, and performance impact
