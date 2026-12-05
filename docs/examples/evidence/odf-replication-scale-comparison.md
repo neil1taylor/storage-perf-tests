@@ -19,3 +19,10 @@ Paths are in the storage-perf-tests main checkout.
 | 25 percent and 34 percent latency improvements in "each replica is a synchronous ack" | Source page; the source's two bullets quote p99 values for `rep2` and `rep1` at 32 VMs that appear in opposite order (1.65 to 2.51 ms for both). The page keeps the percentage claims only. Gap: not verified |
 
 Wording changes: dated header, "TL;DR", "Recommended defaults", "safe production default", "sweet spot" and "Don't plan" advice removed or turned into facts. "Caveat learned the hard way" became a plain statement.
+
+Resolution of the ceiling contradiction (32 and 40 VMs against 16 and 20 VMs): read from `results/scale-test/*/ramp-summary.json`, `results/scale-test/rep2/step-*/diagnostics/ceph-status.txt` and the HTML reports in `reports/`. Findings:
+
+- Earlier runs: `perf-20260524-135819` (`rep3-virt`, 32 VMs) and `perf-20260525-175707` (`rep2`, 48 VMs at a 15 ms SLA, 40 VMs at 5 ms). The `balanced` profile is as the page states; the raw run files do not record the profile.
+- Later runs: `perf-20260528-105803` (`rep3-virt`, 16 VMs) and `perf-20260528-120456` (`rep2`, 20 VMs, p99 175.11 ms at 24 VMs). Same cluster description in `ramp-summary.json` (3 workers `bx2d.metal.96x384`, 24 OSDs). `ceph-status.txt` of the `rep2` run shows `24 osds: 24 up (since 44h)`, so the OSDs restarted about 26 May 16:00, after the `performance` profile run `perf-20260526-144456` (`rep3-virt`, 48 VMs). The earlier `rep1` run on 26 May shows OSDs up since 7 days.
+- The ODF `resourceProfile` is logged only from the 4 June 2026 runs onward (`balanced`). No run file from 24 to 28 May records it.
+- Conclusion: the data does not say why the 28 May ceilings are lower. The pages state both sets with their conditions and say they are not comparable.
