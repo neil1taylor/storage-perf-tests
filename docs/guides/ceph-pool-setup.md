@@ -1,10 +1,42 @@
-# CephBlockPool Setup Guide
+# Create a custom CephBlockPool on ROKS with ODF
+
+Create a custom CephBlockPool and StorageClass on a ROKS cluster with ODF, wait for placement groups to settle, and check that VMs can use the new pool.
 
 [Back to Index](../index.md)
 
 This guide walks you through creating a custom CephBlockPool on a ROKS cluster with OpenShift Data Foundation (ODF). It starts with what you already have, walks through creating your first pool step by step, then explains why each setting matters and how the internals work. Each concept is introduced as it becomes relevant — you don't need to read anything else first.
 
 For a deeper background on Ceph architecture, see [Ceph and ODF](../concepts/ceph-and-odf.md).
+
+## By the end of this guide you will
+
+- Check the out-of-the-box pools your cluster starts with.
+- Create a CephBlockPool with the settings that matter.
+- Create a StorageClass that points to the pool.
+- Confirm the pool is healthy and usable.
+
+![The ODF cluster in grey, with a new CephBlockPool named my-custom-pool and a StorageClass for it in bold, feeding a pod or VM that requests a PVC.](images/ceph-pool-setup.drawio.svg)
+
+[Download the diagram](images/ceph-pool-setup.drawio.svg) to open and edit it in draw.io. Bold labels are created in this guide; grey labels already exist.
+
+1. CephBlockPool `my-custom-pool` (Step 2)
+2. StorageClass for the pool (Step 3)
+
+## Terms used in this guide
+
+- **ROKS (Red Hat OpenShift on IBM Cloud)**: IBM's managed OpenShift service. IBM runs the control plane; you run the workers.
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
+- **Ceph**: an open-source distributed storage system. ODF uses it to provide block, file and object storage.
+- **Pool**: a Ceph logical group of data with one protection policy, either replication or erasure coding.
+- **PG (placement group)**: a slice of a pool that Ceph places on a set of OSDs. More PGs spread data more evenly.
+- **StorageClass**: a Kubernetes object that says which storage backend and settings to use when a volume is requested.
+- **PVC (PersistentVolumeClaim)**: a request for a volume. Kubernetes creates the volume from the StorageClass the claim names.
+- **OSD (Object Storage Daemon)**: the Ceph process that stores data on one disk.
+
+## Before you begin
+
+- A ROKS cluster with ODF installed. See [Prepare a ROKS cluster and tools for the storage tests](prerequisites.md).
+- The `oc` CLI logged in to the cluster.
 
 ## What You Start With
 
@@ -189,7 +221,7 @@ This is where `targetSizeRatio` pays off — it told the autoscaler to pre-alloc
 watch -n5 "oc exec -n openshift-storage ${TOOLS_POD} -- ceph osd pool autoscale-status | grep my-custom"
 ```
 
-You should see `PG_NUM` climb from 1 through powers of 2 (1 → 2 → 4 → 8 → 16 → 32 → ...) until it stabilizes. When `PG_NUM` stops changing and `NEW PG_NUM` is empty, convergence is complete. This typically takes 2–5 minutes for small ratios.
+`PG_NUM` climbs from 1 through powers of 2 (1 → 2 → 4 → 8 → 16 → 32 → ...) until it stabilizes. When `PG_NUM` stops changing and `NEW PG_NUM` is empty, convergence is complete. This typically takes 2–5 minutes for small ratios.
 
 ## Step 5: Verify Everything
 
@@ -366,7 +398,7 @@ This is why the PG count matters so much for performance — it's the difference
 
 ### How the Autoscaler Decides PG Count
 
-The PG autoscaler (a built-in Ceph module) automatically determines how many PGs each pool should have. It uses two signals:
+The PG autoscaler (a built-in Ceph module) automatically determines how many PGs each pool has. It uses two signals:
 
 1. **`target_size_ratio`** — A hint you set on the pool: "This pool will use X% of cluster capacity." The autoscaler pre-allocates PGs proportionally.
 2. **Actual stored data** — How much data is currently in the pool. The autoscaler adjusts PGs as data grows.
@@ -406,7 +438,7 @@ In the `autoscale-status` output:
 
 ## PG Autoscaler Deep Dive
 
-This section covers the exact formula, threshold behaviour, and impact modelling. It builds on the concepts introduced in [Understanding PG Autoscaling](#understanding-pg-autoscaling) — you should read that section first if you haven't already.
+This section covers the exact formula, threshold behaviour, and impact modelling. It builds on the concepts introduced in [Understanding PG Autoscaling](#understanding-pg-autoscaling) — read that section first if you haven't already.
 
 ### The Formula
 
@@ -461,7 +493,7 @@ At each step, it re-evaluates whether ideal/current still exceeds the threshold.
 
 ### Impact of Custom Pools on OOB Pools
 
-**Will adding custom pools reduce OOB pool PG counts?**
+Will adding custom pools reduce OOB pool PG counts?
 
 For the OOB RBD pool (typically 256 PGs) to scale **down**, the autoscaler needs:
 

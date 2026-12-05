@@ -1,8 +1,27 @@
-# Comparing Runs
+# Compare two storage test runs with the report script
+
+Generate a side-by-side HTML report of two test runs with 06-generate-report.sh --compare, then read the percentage changes to find gains and regressions.
 
 [Back to Documentation Index](../index.md)
 
 This guide walks through the end-to-end workflow for comparing two test runs side-by-side using `06-generate-report.sh --compare`. The comparison report highlights performance improvements, regressions, and unchanged metrics across all common test configurations.
+
+## By the end of this guide you will
+
+- Generate a comparison report for two runs.
+- Read the delta table and its colour coding.
+- Know which runs are safe to compare.
+
+## Terms used in this guide
+
+- **Run ID**: the name of one test run, such as `perf-<date>-<time>`. Results and reports are stored under it.
+- **fio (Flexible I/O Tester)**: the open-source tool that generates the test I/O and reports IOPS, bandwidth and latency.
+- **IOPS**: input/output operations per second, the count of reads and writes a storage system completes each second.
+- **Pool**: a Ceph logical group of data with one protection policy, either replication or erasure coding.
+
+## Before you begin
+
+- Two completed runs with results collected. See [Run the storage performance test suite on ROKS](running-tests.md).
 
 ## When to Use Comparison Reports
 
@@ -14,7 +33,7 @@ Comparison reports are useful whenever you want to measure the impact of a chang
 - **Topology changes** — Testing the same pools on a bare metal vs VSI cluster
 - **Ceph tuning** — Evaluating PG count, `targetSizeRatio`, or pool parameter changes
 
-## Prerequisites
+## Before you begin
 
 Before generating a comparison report, ensure:
 
@@ -30,7 +49,7 @@ Before generating a comparison report, ensure:
 ls reports/results-*.csv
 ```
 
-You should see entries like:
+The output shows entries like:
 
 ```
 reports/results-perf-20260210-100000.csv

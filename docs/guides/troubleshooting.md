@@ -1,8 +1,18 @@
-# Troubleshooting
+# Fix storage test suite failures on ROKS and ODF
+
+Find the symptom, check and fix for common storage test suite failures: pools that never become ready, VM boot and SSH problems, timeouts and PVC issues.
 
 [Back to Index](../index.md)
 
 This page covers common issues and their solutions. Check the relevant section based on where the failure occurs.
+
+## Terms used in this guide
+
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
+- **Pool**: a Ceph logical group of data with one protection policy, either replication or erasure coding.
+- **PVC (PersistentVolumeClaim)**: a request for a volume. Kubernetes creates the volume from the StorageClass the claim names.
+- **fio (Flexible I/O Tester)**: the open-source tool that generates the test I/O and reports IOPS, bandwidth and latency.
+- **KubeVirt**: the open-source project behind OpenShift Virtualization. It runs virtual machines as pods.
 
 ## Storage Pool Issues
 
@@ -10,13 +20,13 @@ This page covers common issues and their solutions. Check the relevant section b
 
 **Symptom:** `01-setup-storage-pools.sh` creates the pool but it never reaches `Ready` state, or `04-run-tests.sh` skips the pool.
 
-**Check:**
+Check:
 ```bash
 oc get cephblockpool -n openshift-storage
 oc describe cephblockpool perf-test-ec-4-2 -n openshift-storage
 ```
 
-**Common causes:**
+Common causes:
 - **Not enough OSDs:** EC pools require at least k+m OSDs on separate failure domains. ec-4-2 needs 6 hosts with OSDs.
   - Fix: Reduce EC parameters or add more workers
 - **Ceph cluster unhealthy:** Check overall Ceph health
@@ -29,13 +39,13 @@ oc describe cephblockpool perf-test-ec-4-2 -n openshift-storage
 
 **Symptom:** Test run logs `StorageClass <name> not found — skipping pool`
 
-**Check:**
+Check:
 ```bash
 oc get sc | grep perf-test
 oc get sc | grep vpc-file
 ```
 
-**Fixes:**
+Fixes:
 - Run `./01-setup-storage-pools.sh` to create ODF StorageClasses
 - Run `./02-setup-file-storage.sh` to discover File CSI StorageClasses
 - Verify the StorageClass provisioner pods are running
@@ -44,13 +54,13 @@ oc get sc | grep vpc-file
 
 **Symptom:** `01-setup-storage-pools.sh` creates the CephFilesystem but MDS pods don't start, or the pool is skipped.
 
-**Check:**
+Check:
 ```bash
 oc get cephfilesystem -n openshift-storage
 oc get pods -n openshift-storage | grep mds
 ```
 
-**Common causes:**
+Common causes:
 - **ODF limits to one CephFilesystem:** Some ODF versions restrict to a single CephFilesystem per cluster. If `cephfs-rep3` (OOB) already exists, creating `cephfs-rep2` may fail. The error is caught and logged; `cephfs-rep3` still works.
 - **MDS pod timeout:** Custom CephFilesystem creation requires MDS pod initialization (up to `MDS_READY_TIMEOUT=300s`). If MDS pods take longer, increase the timeout.
 - **Insufficient resources:** MDS pods need CPU/memory. Check node resource availability.
@@ -59,16 +69,16 @@ oc get pods -n openshift-storage | grep mds
 
 **Symptom:** `02-setup-file-storage.sh` fails during Pool CSI setup, or `bench-pool` StorageClass not created.
 
-**Check:**
+Check:
 ```bash
 oc get filesharepools.storage.ibmcloud.io
 oc get sc bench-pool
 ```
 
-**Common causes:**
+Common causes:
 - **CRD not installed:** The Pool CSI driver is not installed on this cluster. This is expected — setup is silently skipped.
 - **Resource group not detected:** The script tries multiple sources (cluster ConfigMaps, Secrets, ibmcloud CLI). Set `POOL_RESOURCE_GROUP` env var as a fallback.
-- **StorageClass not auto-created:** The driver should create the SC within 300s. If it doesn't, check the Pool CSI controller logs:
+- **StorageClass not auto-created:** The driver creates the SC within 300s. If it doesn't, check the Pool CSI controller logs:
   ```bash
   oc logs -n kube-system -l app=ibm-vpc-file-csi-controller --tail=50
   ```
@@ -84,14 +94,14 @@ oc get sc bench-pool
 
 **Symptom:** VM doesn't reach Running state; VMI shows `Scheduling` or `Pending`.
 
-**Check:**
+Check:
 ```bash
 oc get vmi -n vm-perf-test
 oc describe vmi <vm-name> -n vm-perf-test
 oc get events -n vm-perf-test --sort-by='.lastTimestamp' | tail -20
 ```
 
-**Common causes:**
+Common causes:
 - **Insufficient resources:** Not enough CPU or memory on the cluster. Check:
   ```bash
   oc describe nodes | grep -A5 "Allocated resources"
@@ -119,7 +129,7 @@ oc get events -n vm-perf-test --sort-by='.lastTimestamp' | tail -20
 
 **Symptom:** VM reaches Running state but the fio service never completes.
 
-**Check (SSH into the VM):**
+Check (SSH into the VM):
 ```bash
 virtctl ssh --namespace=vm-perf-test --identity-file=./ssh-keys/perf-test-key fedora@<vm-name>
 
@@ -130,7 +140,7 @@ cat /opt/perf-test/fio-job.fio
 ls -la /mnt/data/
 ```
 
-**Common causes:**
+Common causes:
 - **Cloud-init failed:** fio was never installed
   ```bash
   # Check cloud-init status
@@ -150,7 +160,7 @@ ls -la /mnt/data/
 
 **Symptom:** `virtctl ssh` fails or times out.
 
-**Check:**
+Check:
 ```bash
 # Verify VM is running
 oc get vmi <vm-name> -n vm-perf-test
@@ -162,7 +172,7 @@ ls -la ssh-keys/perf-test-key
 virtctl ssh --namespace=vm-perf-test --identity-file=./ssh-keys/perf-test-key -v fedora@<vm-name>
 ```
 
-**Common causes:**
+Common causes:
 - **VM not fully booted:** cloud-init is still running. Wait a minute and retry.
 - **SSH key mismatch:** The SSH key was regenerated between pool setup and test run. Delete VMs and re-run.
 - **Network issue:** Check the pod network:
@@ -176,7 +186,7 @@ virtctl ssh --namespace=vm-perf-test --identity-file=./ssh-keys/perf-test-key -v
 
 All `virtctl ssh` calls in the test suite are wrapped with a 30-second timeout (60 seconds for data transfers like result collection). If a VM becomes unresponsive, the SSH attempt fails gracefully rather than hanging indefinitely.
 
-**Common causes:**
+Common causes:
 - **VM kernel panic or OOM kill:** Check the virt-launcher pod logs
 - **Storage I/O stall:** Heavy fio workload can stall the VM's root filesystem. This usually self-resolves when the fio test ends.
 - **Network partition:** Check pod networking in the test namespace
@@ -199,7 +209,7 @@ ssh-keygen -t ed25519 -f ./ssh-keys/perf-test-key -N "" -C "perf-test"
 
 Exit code 15 means systemd killed fio with SIGTERM after `TimeoutStartSec` expired. This is not an fio error — it's the systemd service timeout.
 
-**Common causes:**
+Common causes:
 - **Multi-job profiles at high concurrency:** Profiles with `stonewall` (db-oltp, app-server, data-pipeline) run 5-6 sequential jobs. At concurrency=10 on slow pools (EC, File CSI), contention slows each job, and the total easily exceeds the timeout.
   - Fix: Increase `FIO_COMPLETION_TIMEOUT` (default 1800s / 30 min)
 - **Large test file on slow storage:** 4G file creation takes time on File CSI
@@ -207,7 +217,7 @@ Exit code 15 means systemd killed fio with SIGTERM after `TimeoutStartSec` expir
 - **VM is under-resourced:** Small VMs with heavy workloads
   - Fix: Use larger VM sizes for demanding profiles
 
-**Recommended formula for multi-job profiles:**
+Formula for multi-job profiles:
 ```
 FIO_COMPLETION_TIMEOUT ≥ (FIO_RUNTIME + FIO_RAMP_TIME) × num_stonewall_jobs + 180
 ```
@@ -217,12 +227,12 @@ For single-job profiles (sequential-rw, random-rw, mixed-70-30), `FIO_RUNTIME + 
 
 **Symptom:** Service status shows non-zero exit code.
 
-**Check:**
+Check:
 ```bash
 virtctl ssh ... fedora@<vm-name> -- journalctl -u perf-test.service
 ```
 
-**Common causes:**
+Common causes:
 - **Disk full:** Test file size exceeds PVC size
   - Fix: Ensure `FIO_TEST_FILE_SIZE × FIO_NUMJOBS < PVC_SIZE`. For 4G × 4 = 16G, PVC must be at least 20Gi (with overhead).
 - **Permission error:** Cannot write to `/mnt/data`
@@ -234,7 +244,7 @@ virtctl ssh ... fedora@<vm-name> -- journalctl -u perf-test.service
 
 **Symptom:** `05-collect-results.sh` produces a CSV with only the header.
 
-**Check:**
+Check:
 ```bash
 # Are there any fio JSON files?
 find results/ -name "*-fio.json" | head -5
@@ -243,7 +253,7 @@ find results/ -name "*-fio.json" | head -5
 cat results/rep3/small/150Gi/1/random-rw/4k/*-fio.json | jq '.jobs | length'
 ```
 
-**Fixes:**
+Fixes:
 - If no JSON files exist, the test run failed to collect results (check SSH issues above)
 - If JSON files are empty or malformed, there was a collection error
 
@@ -269,12 +279,12 @@ pip3 install openpyxl
 
 **Symptom:** PVC never reaches Bound state.
 
-**Check:**
+Check:
 ```bash
 oc describe pvc <name> -n vm-perf-test
 ```
 
-**Common causes:**
+Common causes:
 - **StorageClass doesn't exist:** Check `oc get sc`
 - **Missing KMS token (encrypted pools):** Encrypted PVCs require the `ceph-csi-kms-token` secret in the test namespace. `01-setup-storage-pools.sh` creates this automatically when `rep3-enc` is in the pool list, but if you skipped that step or the source secret `ibm-kp-secret` was missing:
   ```bash
@@ -295,13 +305,13 @@ oc describe pvc <name> -n vm-perf-test
 
 **Symptom:** PVCs remain in `Terminating` state after cleanup.
 
-**Check:**
+Check:
 ```bash
 oc get pvc -n vm-perf-test
 oc describe pvc <name> -n vm-perf-test
 ```
 
-**Common causes:**
+Common causes:
 - **Finalizer preventing deletion:** A pod or VM is still using the PVC
   ```bash
   # Check for pods using the PVC
@@ -322,7 +332,7 @@ oc describe pvc <name> -n vm-perf-test
 
 `00-config.sh` now checks cluster connectivity on startup. If `oc cluster-info` fails, the script aborts early instead of continuing with invalid cluster metadata.
 
-**Fix:**
+Fix:
 ```bash
 # Log in to your cluster
 ibmcloud oc cluster config --cluster <cluster-name> --admin

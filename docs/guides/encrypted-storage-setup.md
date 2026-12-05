@@ -1,8 +1,42 @@
-# ODF Encryption on IBM Cloud ROKS
+# Set up ODF encrypted storage with IBM Key Protect on ROKS
+
+Configure ODF per-volume encryption on ROKS with IBM Key Protect: KMS connection, credentials, tenant token, encrypted StorageClasses and cloning limits.
 
 This guide covers how OpenShift Data Foundation (ODF) encrypts data at rest on IBM Cloud ROKS clusters, how it integrates with IBM Key Protect, and the setup required to use encrypted StorageClasses.
 
 > **Prerequisite:** If you're creating custom CephBlockPools, read the [CephBlockPool Setup Guide](ceph-pool-setup.md) first for correct pool configuration (`targetSizeRatio`, `deviceClass`, etc.).
+
+## By the end of this guide you will
+
+- Know the encryption layers on a ROKS bare metal cluster.
+- Connect ODF to IBM Key Protect.
+- Create and verify encrypted StorageClasses.
+- Know how cloning from unencrypted sources behaves and how to work around it.
+
+![IBM Key Protect in grey, then four bold items in order: the KMS connection ConfigMap, the KMS credentials Secret, the per-namespace tenant token and the encrypted StorageClass, ending in an encrypted LUKS2 volume in grey.](images/encrypted-storage-setup.drawio.svg)
+
+[Download the diagram](images/encrypted-storage-setup.drawio.svg) to open and edit it in draw.io. Bold labels are created in this guide; grey labels already exist.
+
+1. KMS connection ConfigMap
+2. KMS credentials Secret
+3. Per-namespace tenant token
+4. Encrypted StorageClass
+
+## Terms used in this guide
+
+- **ROKS (Red Hat OpenShift on IBM Cloud)**: IBM's managed OpenShift service. IBM runs the control plane; you run the workers.
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
+- **KMS (key management service)**: a service that holds encryption keys. This guide uses IBM Key Protect.
+- **LUKS2**: the Linux disk encryption format that the CSI driver applies to an encrypted volume.
+- **StorageClass**: a Kubernetes object that says which storage backend and settings to use when a volume is requested.
+- **PVC (PersistentVolumeClaim)**: a request for a volume. Kubernetes creates the volume from the StorageClass the claim names.
+- **CSI (Container Storage Interface)**: the standard API that lets Kubernetes create and attach volumes on a storage backend.
+
+## Before you begin
+
+- A ROKS bare metal cluster with ODF installed.
+- An IBM Key Protect instance. See [IBM Key Protect](https://cloud.ibm.com/docs/key-protect).
+- For custom pools, read [Create a custom CephBlockPool on ROKS with ODF](ceph-pool-setup.md) first. It covers `targetSizeRatio` and `deviceClass`.
 
 ## Encryption Layers Overview
 
@@ -477,7 +511,7 @@ Available DataSources for the root disk (replace `fedora` in `sourceRef.name`):
 
 ### Why Cloning to Encrypted PVCs Fails
 
-You might expect that CDI's host-assisted copy (`cdi.kubevirt.io/clone-strategy: copy`) would allow copying a non-encrypted golden image into an encrypted PVC — bypassing the CSI snapshot limitation. In practice, this also fails. The CDI source pod successfully reads and streams all the data, but the upload server returns `400 Bad Request` when finalizing the write to the encrypted target:
+CDI's host-assisted copy (`cdi.kubevirt.io/clone-strategy: copy`) does not allow copying a non-encrypted golden image into an encrypted PVC: it fails the same way as the CSI snapshot clone. The CDI source pod successfully reads and streams all the data, but the upload server returns `400 Bad Request` when finalizing the write to the encrypted target:
 
 ```
 clone-source.go:127 Wrote 32212254720 bytes
@@ -486,7 +520,7 @@ clone-source.go:267 Unexpected status code 400
 
 The CDI upload server cannot write to LUKS2-encrypted block devices because the encryption layer (dm-crypt) is managed by the CSI node plugin, not by CDI. The source pod restarts repeatedly, causing the progress to loop from 99% back to 0%.
 
-**Both CDI clone strategies fail with encrypted targets:**
+Both CDI clone strategies fail with encrypted targets:
 
 | Strategy | Mechanism | Failure Point |
 |----------|-----------|---------------|

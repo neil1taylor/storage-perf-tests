@@ -1,10 +1,21 @@
-# VSI Storage Performance Testing Reference Guide
+# Size VSI-based ROKS clusters for storage benchmarks
+
+Reference for the network bandwidth, block IOPS tiers, ODF add-on parameters and minimum sizing a VSI-based ROKS cluster needs for storage benchmarks.
 
 [Back to Documentation Index](../index.md)
 
 This guide covers the hardware constraints, storage tier specifications, and sizing considerations specific to running storage performance benchmarks on **VSI-based** (Virtual Server Instance) ROKS clusters. On bare metal, ODF sits on local NVMe with dedicated I/O bandwidth. On VSI, all storage is network-attached via IBM Cloud Block volumes, and every I/O operation traverses the VPC network — introducing bandwidth ceilings, IOPS tiers, and replication multipliers that don't exist on bare metal.
 
 Understanding these layers is essential for interpreting benchmark results and for sizing the cluster correctly so that you measure storage performance rather than infrastructure bottlenecks.
+
+## Terms used in this guide
+
+- **VSI (virtual server instance)**: an IBM Cloud virtual machine. Some ROKS clusters use VSIs as workers instead of bare metal servers.
+- **ROKS (Red Hat OpenShift on IBM Cloud)**: IBM's managed OpenShift service. IBM runs the control plane; you run the workers.
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
+- **IOPS**: input/output operations per second, the count of reads and writes a storage system completes each second.
+- **StorageClass**: a Kubernetes object that says which storage backend and settings to use when a volume is requested.
+- **CSI (Container Storage Interface)**: the standard API that lets Kubernetes create and attach volumes on a storage backend.
 
 ## VSI Worker Node Bandwidth
 
@@ -40,7 +51,7 @@ The single most important constraint on VSI storage performance is the worker no
 
 By default, total bandwidth is split approximately **75% network / 25% storage**, with a minimum of **500 Mbps for each**. This split can be adjusted after provisioning via the IBM Cloud API or console, but both network and storage must maintain at least 500 Mbps.
 
-**Example for bx2-32x128 (64 Gbps total):**
+Example for bx2-32x128 (64 Gbps total):
 
 | Allocation | Network | Storage |
 |------------|---------|---------|
@@ -130,19 +141,19 @@ When deploying ODF on a VSI-based ROKS cluster, three OSD configuration paramete
 
 The IBM Cloud Block CSI StorageClass used to provision the backing volumes for Ceph OSDs. This is the most impactful setting for ODF performance on VSI because it determines the IOPS tier of every OSD disk.
 
-| Cluster Type | Recommended Value | Notes |
+| Cluster Type | Value | Notes |
 |-------------|-------------------|-------|
 | Bare metal | `localblock` | Uses local NVMe directly — no network overhead |
 | VSI | `ibmc-vpc-block-metro-10iops-tier` | Highest tiered IOPS per GiB |
 | VSI (budget) | `ibmc-vpc-block-metro-5iops-tier` | Lower cost, 50% less IOPS per GiB |
 
-The `-metro-` variants use `WaitForFirstConsumer` volume binding mode, which is required for multi-zone clusters and recommended even for single-zone. The non-metro variants use `Immediate` binding.
+The `-metro-` variants use `WaitForFirstConsumer` volume binding mode, which is required for multi-zone clusters and used even for single-zone. The non-metro variants use `Immediate` binding.
 
 ### `osdSize`
 
 **Default:** `512Gi`
 
-The size of each OSD backing volume. Minimum 250 GiB for production; 512 GiB recommended.
+The size of each OSD backing volume. Minimum 250 GiB for production; the suite uses 512 GiB.
 
 Since IOPS scales with volume size on tiered profiles, larger OSDs provide more IOPS per OSD:
 
@@ -154,7 +165,7 @@ Since IOPS scales with volume size on tiered profiles, larger OSDs provide more 
 | 2 TiB | 20,480 | 10,240 | 6,144 |
 | 4 TiB | 40,960 | 20,480 | 12,288 |
 
-For performance testing, **1 TiB or larger** is recommended on the 10iops-tier to get 10,000+ IOPS per OSD.
+For performance testing, **1 TiB or larger** is used on the 10iops-tier to get 10,000+ IOPS per OSD.
 
 ### `numOfOsd`
 
@@ -220,7 +231,7 @@ Both IOPS and bandwidth scale linearly with node count. More nodes also enable E
 
 ### `resourceProfile`
 
-**Default:** `balanced` (on ROKS), **recommended for perf testing:** `performance`
+**Default:** `balanced` (on ROKS), **used for perf testing:** `performance`
 
 The ODF/Rook operator resource allocation profile controls CPU and memory reserved for Ceph daemons (OSDs, MONs, MGR, MDS, RGW):
 
@@ -330,14 +341,14 @@ The following analysis assumes a 3-node cluster with the ODF **Performance** res
 | bx2-8x32 | 8 | 32 | 16 | 4 Gbps | -9 CPU, -4 GiB | 0 | Cannot run ODF Performance profile |
 | bx2-16x64 | 16 | 64 | 32 | 8 Gbps | -1 CPU, 28 GiB | 0 | Marginal — ODF barely fits, no room for VMs |
 | bx3d-16x80 | 16 | 80 | 32 | 8 Gbps | -1 CPU, 44 GiB | 0 | Same CPU limitation, extra memory unused |
-| **bx2-32x128** | **32** | **128** | **64** | **16 Gbps** | **15 CPU, 92 GiB** | **3** | **Recommended minimum** |
+| **bx2-32x128** | **32** | **128** | **64** | **16 Gbps** | **15 CPU, 92 GiB** | **3** | **Minimum** |
 | bx3d-24x120 | 24 | 120 | 48 | 12 Gbps | 7 CPU, 84 GiB | 1 | Tight but viable for low concurrency |
-| **bx3d-32x160** | **32** | **160** | **64** | **16 Gbps** | **15 CPU, 124 GiB** | **3** | **Recommended — extra memory headroom** |
+| **bx3d-32x160** | **32** | **160** | **64** | **16 Gbps** | **15 CPU, 124 GiB** | **3** | **Extra memory headroom** |
 | bx2-48x192 | 48 | 192 | 80 | 20 Gbps | 31 CPU, 156 GiB | 7 | High concurrency testing |
 | bx3d-48x240 | 48 | 240 | 96 | 24 Gbps | 31 CPU, 204 GiB | 7 | Best for concurrency=10 tests |
 | bx3d-64x320 | 64 | 320 | 128 | 32 Gbps | 47 CPU, 284 GiB | 11 | Maximum headroom |
 
-**Notes:**
+Notes:
 - "After ODF + OS" = total node resources minus ODF Performance profile (~15 CPU, ~32 GiB) minus OS overhead (~2 CPU, ~4 GiB).
 - "Max Test VMs/Node" assumes medium VMs (4 vCPU, 8 GiB each), limited by whichever of CPU or memory runs out first.
 - Storage bandwidth is the real constraint for sequential throughput workloads: 8 Gbps ≈ 1 GB/s theoretical max, minus ODF replication overhead.
@@ -345,12 +356,12 @@ The following analysis assumes a 3-node cluster with the ODF **Performance** res
 
 ### Recommendations by Use Case
 
-**Standard test matrix (concurrency up to 5):**
+Standard test matrix (concurrency up to 5):
 - Worker profile: `bx2-32x128` or `bx3d-32x160`
 - ODF: `osdStorageClassName=ibmc-vpc-block-metro-10iops-tier`, `osdSize=1Ti`, `numOfOsd=1`, `resourceProfile=performance`
 - Provides 15 CPU / 92+ GiB headroom per node for test VMs
 
-**High concurrency testing (concurrency=10):**
+High concurrency testing (concurrency=10):
 - Worker profile: `bx2-48x192` or `bx3d-48x240`
 - ODF: Same as above, consider `numOfOsd=2` for more aggregate IOPS
 - Provides 31 CPU / 156+ GiB headroom per node
@@ -360,14 +371,14 @@ The following analysis assumes a 3-node cluster with the ODF **Performance** res
 | VM Size | vCPU | Memory | Suitable For |
 |---------|------|--------|-------------|
 | small (2 vCPU, 4 GiB) | 2 | 4 GiB | Useful for showing CPU-bound effects, not a pure storage measurement |
-| **medium (4 vCPU, 8 GiB)** | 4 | 8 GiB | **Recommended** — matches fio `numjobs=4, iodepth=32` |
+| **medium (4 vCPU, 8 GiB)** | 4 | 8 GiB | **Used in the suite**, matches fio `numjobs=4, iodepth=32` |
 | large (8 vCPU, 16 GiB) | 8 | 16 GiB | High-parallelism fio workloads (numjobs=8+) |
 
 Memory requirements are modest because `direct=1` bypasses the OS page cache. 4–8 GiB is adequate for all standard fio profiles.
 
 ### PVC Sizing by Backend
 
-| Backend | Recommended PVC Size | Why |
+| Backend | PVC size used | Why |
 |---------|---------------------|-----|
 | **ODF (Ceph RBD)** | 50 GiB+ (size matters less) | IOPS comes from the OSD backing volumes, not the individual RBD volume |
 | **Block CSI (direct)** | 500 GiB+ for tiered profiles | PVC size × IOPS/GiB = volume IOPS; small PVCs hit the IOPS floor and don't test the tier's ceiling |
@@ -375,7 +386,7 @@ Memory requirements are modest because `direct=1` bypasses the OS page cache. 4�
 
 ### ODF Deployment for Performance Testing
 
-Recommended settings for the ODF add-on when the goal is to benchmark storage performance:
+Settings for the ODF add-on when the goal is to benchmark storage performance:
 
 ```
 osdStorageClassName: ibmc-vpc-block-metro-10iops-tier   # Highest tiered IOPS
@@ -419,7 +430,7 @@ Pools that exceed the available failure domains are automatically skipped at run
 
 ### ODF Add-on Settings
 
-Recommended enterprise ODF configuration for the ROKS add-on:
+Enterprise ODF configuration for the ROKS add-on:
 
 ```
 osdStorageClassName: ibmc-vpc-block-metro-10iops-tier   # Highest tiered IOPS (10 IOPS/GiB)
@@ -449,13 +460,13 @@ ROKS clusters with the IBM Cloud Block CSI driver have approximately 33 StorageC
 
 ### By IOPS Tier
 
-**10 IOPS tier:**
+10 IOPS tier:
 
 | StorageClass | Binding Mode | Reclaim Policy | Purpose |
 |-------------|-------------|---------------|---------|
 | `ibmc-vpc-block-10iops-tier` | Immediate | Delete | Standard |
 | `ibmc-vpc-block-retain-10iops-tier` | Immediate | Retain | Data preservation |
-| `ibmc-vpc-block-metro-10iops-tier` | WaitForFirstConsumer | Delete | Multi-zone / recommended |
+| `ibmc-vpc-block-metro-10iops-tier` | WaitForFirstConsumer | Delete | Multi-zone |
 | `ibmc-vpc-block-metro-retain-10iops-tier` | WaitForFirstConsumer | Retain | Multi-zone + data preservation |
 | `ibmc-vpcblock-odf-10iops` | WaitForFirstConsumer | Delete | ODF OSD backing volumes |
 | `ibmc-vpcblock-odf-ret-10iops` | WaitForFirstConsumer | Retain | ODF OSD backing volumes (retain) |

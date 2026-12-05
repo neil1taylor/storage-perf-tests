@@ -1,10 +1,21 @@
-# Configuration Reference
+# Look up every 00-config.sh setting for the test suite
+
+Reference for every parameter in 00-config.sh: its default, what it controls and how to override it with an environment variable before a run.
 
 [Back to Index](../index.md)
 
 This page documents every parameter in `00-config.sh` — the single source of truth for the test suite. All values are exported as environment variables or Bash arrays, and any can be overridden with environment variables before running the scripts.
 
 > **Note:** `00-config.sh` validates cluster connectivity (`oc cluster-info`) on load. If the `oc` CLI is not authenticated or the cluster is unreachable, sourcing the config will fail with `[FATAL] oc CLI not authenticated or cluster unreachable`. Run `oc login` first.
+
+## Terms used in this guide
+
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
+- **StorageClass**: a Kubernetes object that says which storage backend and settings to use when a volume is requested.
+- **PVC (PersistentVolumeClaim)**: a request for a volume. Kubernetes creates the volume from the StorageClass the claim names.
+- **CSI (Container Storage Interface)**: the standard API that lets Kubernetes create and attach volumes on a storage backend.
+- **fio (Flexible I/O Tester)**: the open-source tool that generates the test I/O and reports IOPS, bandwidth and latency.
+- **Pool**: a Ceph logical group of data with one protection policy, either replication or erasure coding.
 
 ## Cluster / Namespace
 
@@ -362,7 +373,7 @@ export DV_STALL_ACTION="${DV_STALL_ACTION:-warn}"
 | `DV_STALL_THRESHOLD` | 5 polls | Number of consecutive polls with no DataVolume progress change before triggering a stall action. At the default `POLL_INTERVAL=10`, this fires after 50s of no progress. |
 | `DV_STALL_ACTION` | `warn` | What to do when a DV clone stall is detected. `warn` = log a warning and keep waiting (warns again after the next threshold). `fail` = log error, dump diagnostics, and abort immediately. |
 
-**Tuning guidance:**
+Tuning guidance:
 - If VMs take a long time to boot (large image, slow storage), increase `VM_READY_TIMEOUT`
 - If fio tests are long (high `FIO_RUNTIME`), increase `FIO_COMPLETION_TIMEOUT` accordingly
 - For multi-job profiles (db-oltp, app-server, data-pipeline) with `stonewall`: `FIO_COMPLETION_TIMEOUT ≥ (FIO_RUNTIME + FIO_RAMP_TIME) × num_jobs + 180`
