@@ -1,6 +1,6 @@
 {
- "width": 1280,
- "height": 640,
+ "width": 1100,
+ "height": 550,
  "title": "Kubernetes storage: from pod to storage backend",
  "legend": [
   "Bold and numbered: how a claim becomes a volume",
@@ -17,8 +17,8 @@
    "id": "pod",
    "icon": "KubernetesPod",
    "label": "Pod or VM",
-   "x": 70,
-   "y": 226,
+   "x": 110,
+   "y": 200,
    "new": true,
    "callout": 1
   },
@@ -26,8 +26,8 @@
    "id": "pvc",
    "icon": "KubernetesPVC",
    "label": "PVC\nthe request",
-   "x": 270,
-   "y": 226,
+   "x": 410,
+   "y": 200,
    "new": true,
    "callout": 2
   },
@@ -35,8 +35,8 @@
    "id": "sc",
    "icon": "KubernetesStorageClass",
    "label": "StorageClass\nthe recipe",
-   "x": 470,
-   "y": 226,
+   "x": 710,
+   "y": 200,
    "new": true,
    "callout": 3
   },
@@ -44,8 +44,8 @@
    "id": "csi",
    "icon": "Code",
    "label": "CSI driver",
-   "x": 670,
-   "y": 226,
+   "x": 710,
+   "y": 380,
    "new": true,
    "callout": 4
   },
@@ -53,8 +53,8 @@
    "id": "pv",
    "icon": "KubernetesPV",
    "label": "PV\nthe volume",
-   "x": 870,
-   "y": 226,
+   "x": 410,
+   "y": 380,
    "new": true,
    "callout": 5
   },
@@ -62,8 +62,8 @@
    "id": "be",
    "icon": "BlockVolume",
    "label": "Backend: ODF, File,\nBlock or Pool CSI",
-   "x": 1070,
-   "y": 226,
+   "x": 110,
+   "y": 380,
    "new": true,
    "callout": 6
   }
@@ -82,17 +82,33 @@
   {
    "from": "sc",
    "to": "csi",
-   "label": "names"
+   "label": "names",
+   "exit": "right",
+   "entry": "right",
+   "waypoints": [
+    [
+     900,
+     224
+    ],
+    [
+     900,
+     404
+    ]
+   ]
   },
   {
    "from": "csi",
    "to": "pv",
-   "label": "creates"
+   "label": "creates",
+   "exit": "left",
+   "entry": "right"
   },
   {
    "from": "pv",
    "to": "be",
-   "label": "stored on"
+   "label": "stored on",
+   "exit": "left",
+   "entry": "right"
   }
  ]
 }

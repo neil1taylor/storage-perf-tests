@@ -1,6 +1,6 @@
 {
- "width": 1280,
- "height": 960,
+ "width": 1100,
+ "height": 550,
  "title": "Kubernetes basics: cluster, nodes, namespace and pods",
  "legend": [
   "Bold and numbered: where pods run; dashed lines show namespace membership",
@@ -17,8 +17,8 @@
    "id": "n1",
    "icon": "KubernetesNode",
    "label": "Worker node 1",
-   "x": 370,
-   "y": 226,
+   "x": 330,
+   "y": 200,
    "new": true,
    "callout": 2
   },
@@ -26,8 +26,8 @@
    "id": "p1",
    "icon": "KubernetesPod",
    "label": "Pod",
-   "x": 640,
-   "y": 226,
+   "x": 570,
+   "y": 200,
    "new": true,
    "callout": 4
   },
@@ -35,8 +35,8 @@
    "id": "cp",
    "icon": "KubernetesControlPlane",
    "label": "Control plane\nAPI server",
-   "x": 100,
-   "y": 396,
+   "x": 90,
+   "y": 290,
    "new": true,
    "callout": 1
   },
@@ -44,8 +44,8 @@
    "id": "ns",
    "icon": "KubernetesNamespace",
    "label": "Namespace\nvm-perf-test",
-   "x": 910,
-   "y": 396,
+   "x": 850,
+   "y": 290,
    "new": true,
    "callout": 6
   },
@@ -53,8 +53,8 @@
    "id": "n2",
    "icon": "KubernetesNode",
    "label": "Worker node 2",
-   "x": 370,
-   "y": 566,
+   "x": 330,
+   "y": 380,
    "new": true,
    "callout": 3
   },
@@ -62,8 +62,8 @@
    "id": "p2",
    "icon": "KubernetesPod",
    "label": "Pod",
-   "x": 640,
-   "y": 566,
+   "x": 570,
+   "y": 380,
    "new": true,
    "callout": 5
   }
@@ -95,7 +95,17 @@
    "arrow": "none",
    "dashed": true,
    "exit": "left",
-   "entry": "right"
+   "entry": "right",
+   "waypoints": [
+    [
+     740,
+     314
+    ],
+    [
+     740,
+     224
+    ]
+   ]
   },
   {
    "from": "ns",
@@ -103,7 +113,17 @@
    "arrow": "none",
    "dashed": true,
    "exit": "left",
-   "entry": "right"
+   "entry": "right",
+   "waypoints": [
+    [
+     740,
+     314
+    ],
+    [
+     740,
+     404
+    ]
+   ]
   }
  ]
 }
