@@ -1,0 +1,76 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Storage backends measured on one ROKS cluster",
+ "legend": [
+  "Bold: backends and settings compared in this page",
+  "1  replica count of each Ceph pool",
+  "2  OSD resource profile of the 24 OSDs",
+  "3  IBM Cloud File CSI share, one per VM",
+  "Grey: the test VMs"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "a",
+   "icon": "KubeVirtVM",
+   "label": "Test VMs\n2 vCPU, 4 GiB (scale test)\n4 vCPU, 8 GiB (ranking)",
+   "x": 90,
+   "y": 290
+  },
+  {
+   "id": "b",
+   "icon": "CephPool",
+   "label": "Ceph RBD pools\nrep1, rep2, rep3, rep3-virt",
+   "x": 480,
+   "y": 220,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "c",
+   "icon": "CephOSD",
+   "label": "24 OSDs on NVMe\nbalanced: 2 vCPU, 5 GiB\nperformance: 4 vCPU, 8 GiB",
+   "x": 880,
+   "y": 220,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "d",
+   "icon": "NFSStorage",
+   "label": "IBM Cloud File CSI\n3000 IOPS profile",
+   "x": 480,
+   "y": 390,
+   "new": true,
+   "callout": 3
+  }
+ ],
+ "edges": [
+  {
+   "from": "a",
+   "to": "b",
+   "entry": "left"
+  },
+  {
+   "from": "b",
+   "to": "c"
+  },
+  {
+   "from": "a",
+   "to": "d",
+   "entry": "left"
+  }
+ ],
+ "frames": [
+  {
+   "id": "rk",
+   "type": "cloud",
+   "label": "ROKS cluster: 3 bare metal workers (bx2d.metal.96x384)",
+   "x": 40,
+   "y": 150,
+   "w": 1200,
+   "h": 380
+  }
+ ]
+}

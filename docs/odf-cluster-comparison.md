@@ -1,12 +1,39 @@
-# ODF Cluster Comparison: Multi-Zone vs Single-Zone vs Unmanaged Single-Zone
+# Compare ODF on multi-zone, single-zone and compact clusters
 
-**Date:** 2026-03-16
-**Compared clusters:**
-- **MZ:** `ocp-virt-mz-cluster` — ROKS managed, multi-zone, us-south (3 AZs)
-- **SZ:** `ocp-virt-420-cluster` — ROKS managed, single-zone, eu-de-1
-- **unmanaged_sz:** `szocp` — self-managed OCP, single-zone (no zone labels), 3-node compact
+ODF on a multi-zone ROKS cluster had 10 to 19 percent lower RBD write IOPS than a single-zone cluster with the same hardware. All three clusters hold 24 OSDs.
 
----
+![Three ODF clusters and their failure domains. MZ is a multi-zone ROKS cluster whose data copies sit in three zones. SZ is a single-zone ROKS cluster whose copies sit in three racks. unmanaged_sz is a self-managed OpenShift cluster whose copies sit on three hosts.](images/odf-cluster-comparison.drawio.svg)
+
+[Download the editable diagram](images/odf-cluster-comparison.drawio.svg). Grey labels are the worker nodes under each cluster. Bold labels are the ODF clusters compared.
+
+1. MZ: failure domain zone. Data copies sit in three availability zones.
+2. SZ: failure domain rack. Data copies sit in three racks of one zone.
+3. unmanaged_sz: failure domain host. Data copies sit on three hosts.
+
+[Back to Documentation Index](index.md)
+
+The compared clusters are:
+
+- **MZ**: a ROKS managed multi-zone cluster in us-south with 3 availability zones.
+- **SZ**: a ROKS managed single-zone cluster in eu-de-1.
+- **unmanaged_sz**: a self-managed OpenShift cluster with a single zone (no zone labels) and 3 compact nodes. It is the cluster described in [Read the szocp cluster baseline for ODF testing](szocp-cluster-baseline.md).
+
+## Terms used in this page
+
+- **ODF (OpenShift Data Foundation)**: the Red Hat storage layer that runs Ceph in the cluster.
+- **OSD (object storage daemon)**: the Ceph process that stores data on one drive.
+- **Failure domain**: the level at which Ceph keeps data copies apart: host, rack or zone.
+- **CRUSH**: the Ceph algorithm and tree that decides where copies go.
+- **PG (placement group)**: a group of objects that Ceph places and replicates together.
+- **PG autoscaler**: the Ceph function that sets the PG count of each pool.
+- **Flexible scaling**: an ODF setting that lets capacity grow one node at a time.
+- **OOB (out of the box)**: pools and StorageClasses that ODF creates itself.
+- **MDS**: the Ceph metadata server for CephFS.
+- **RGW**: the Ceph object gateway.
+- **msgr2 secure mode**: Ceph's encrypted network transport.
+- **KMS**: key management service. MZ and SZ use IBM Key Protect.
+- **EC (erasure coding)**: a protection method that stores data chunks plus parity chunks.
+- **p99 latency**: the latency that 99 percent of operations beat.
 
 ## Cluster Infrastructure
 
@@ -67,7 +94,7 @@ MZ and SZ use identical bare-metal hardware (96 vCPU, 384 GiB RAM per node) and 
 
 ## Failure Domain & CRUSH Topology
 
-This is the **primary architectural difference** between the clusters.
+This is the main architectural difference between the clusters.
 
 | Property | **MZ** | **SZ** | **unmanaged_sz** |
 |---|---|---|---|
@@ -96,7 +123,7 @@ root default (69.9 TiB)
             └── osd.2, osd.3, osd.7, osd.10, osd.12, osd.15, osd.19, osd.22
 ```
 
-**Key:** No rack tier in the CRUSH hierarchy. Workers are directly under their zone. The ocs-operator omits the `rack` bucket when `failureDomain=zone`.
+Key: No rack tier in the CRUSH hierarchy. Workers are directly under their zone. The ocs-operator omits the `rack` bucket when `failureDomain=zone`.
 
 ### CRUSH Tree: SZ Cluster
 
@@ -115,7 +142,7 @@ root default (69.9 TiB)
                 └── osd.2, osd.5, osd.8, osd.11, osd.14, osd.17, osd.20, osd.23
 ```
 
-**Key:** Single zone with synthetic rack labels. Each worker gets its own rack bucket.
+Key: Single zone with synthetic rack labels. Each worker gets its own rack bucket.
 
 ### CRUSH Tree: unmanaged_sz Cluster
 
@@ -129,7 +156,7 @@ root default (69.9 TiB)
     └── osd.1, osd.4, osd.6, osd.11, osd.14, osd.16, osd.17, osd.21
 ```
 
-**Key:** Flat CRUSH tree with no region, zone, or rack buckets. `flexibleScaling: true` with `failureDomain: host`. Each compact node (combined control-plane + worker) has 8 NVMe-backed OSDs.
+Key: Flat CRUSH tree with no region, zone, or rack buckets. `flexibleScaling: true` with `failureDomain: host`. Each compact node (combined control-plane + worker) has 8 NVMe-backed OSDs.
 
 ---
 
@@ -176,8 +203,8 @@ root default (69.9 TiB)
 | .rgw.root | rep | 3 | 12 | 8 | — | RGW root pool |
 | rgw.buckets.data | rep | 3 | 13 | 256 | 0.49 | RGW buckets data |
 
-**Notes:**
-- MZ and SZ have custom perf-test pools. unmanaged_sz has only OOB pools (no custom perf-test pools yet).
+Notes:
+- MZ and SZ have custom perf-test pools. unmanaged_sz has only OOB pools (no custom perf-test pools).
 - unmanaged_sz has RGW (Rados Gateway) deployed with 7 pools, not present on MZ/SZ.
 - unmanaged_sz has no `.nfs` pool.
 - All unmanaged_sz pools use `failureDomain: host` with flat CRUSH (no rack/zone).
@@ -226,7 +253,7 @@ The MZ cluster's PG autoscaler has assigned more PGs to the OOB pools because th
 | builtin-mgr | host | 3 | 0/0 | — |
 | ocs-storagecluster-cephblockpool | host | 3 | 0/0 | 0.49 |
 
-**Note:** Custom pools on SZ use `failureDomain: host` (finer-grained than the cluster-level `rack`). On MZ, custom pools use `failureDomain: zone` to match the cluster-level setting. unmanaged_sz uses `failureDomain: host` cluster-wide (flat CRUSH, no rack/zone). unmanaged_sz has no NFS builtin pool and no custom perf-test pools yet.
+**Note:** Custom pools on SZ use `failureDomain: host` (finer-grained than the cluster-level `rack`). On MZ, custom pools use `failureDomain: zone` to match the cluster-level setting. unmanaged_sz uses `failureDomain: host` cluster-wide (flat CRUSH, no rack/zone). unmanaged_sz has no NFS builtin pool and no custom perf-test pools.
 
 ---
 
@@ -264,7 +291,7 @@ The MZ cluster's PG autoscaler has assigned more PGs to the OOB pools because th
 - No `mapOptions` or `mounter` set
 
 **RBD Virtualization (ocs-storagecluster-ceph-rbd-virtualization):** Identical on all three clusters.
-- Same as above, plus:
+- The same settings as the plain RBD class, plus:
 - `mapOptions: krbd:rxbounce`
 - `mounter: rbd`
 
@@ -279,7 +306,7 @@ The SZ cluster also has IBM Cloud File CSI StorageClasses that are not present o
 - Metro/retain/regional variants
 - Pool CSI: `bench-pool`, `ibm-vpc-file-pool`
 
-The MZ cluster has **no IBM Cloud CSI StorageClasses** — `02-setup-file-storage.sh` and `03-setup-block-storage.sh` have not been run yet. The unmanaged_sz cluster is self-managed (non-ROKS) and has **no IBM Cloud CSI drivers** installed.
+The MZ cluster has **no IBM Cloud CSI StorageClasses** — `02-setup-file-storage.sh` and `03-setup-block-storage.sh` have not been run on it. The unmanaged_sz cluster is self-managed (non-ROKS) and has **no IBM Cloud CSI drivers** installed.
 
 ### Custom Perf-Test StorageClasses (SZ only)
 
@@ -289,7 +316,7 @@ The MZ cluster has **no IBM Cloud CSI StorageClasses** — `02-setup-file-storag
 | perf-test-sc-ec-2-1 | rbd.csi.ceph.com |
 | perf-test-sc-cephfs-rep2 | cephfs.csi.ceph.com |
 
-Present on SZ only. No custom perf-test StorageClasses exist on MZ or unmanaged_sz yet.
+Present on SZ only. No custom perf-test StorageClasses exist on MZ or unmanaged_sz.
 
 ---
 
@@ -303,7 +330,6 @@ Present on SZ only. No custom perf-test StorageClasses exist on MZ or unmanaged_
 | MDS daemons | 1 active + 1 standby | 2 active + 2 standby | 1 active + 1 standby-replay |
 | RGW daemons | — | — | 1 active |
 | OSD count | 24 up, 24 in | 24 up, 24 in | 24 up, 24 in |
-| OSD uptime | ~12 min (just scaled up) | 4 days | — |
 | Total pools | 5 | 9 | 12 |
 | Total PGs | 848 (all active+clean) | 768 (all active+clean) | 1865 (all active+clean) |
 | Objects | 58 | 6,140 | — |
@@ -343,7 +369,7 @@ Present on SZ only. No custom perf-test StorageClasses exist on MZ or unmanaged_
 | szocp-control-0-2 | 8 | osd.1, 4, 6, 11, 14, 16, 17, 21 | 23.3 TiB |
 | **Total** | **24** | | **69.9 TiB** |
 
-**Note:** The MZ cluster shows higher VAR (0.68–2.46) because it was just scaled from 3→24 OSDs and the PG distribution hasn't fully rebalanced yet. The original 3 OSDs (0, 1, 2) still hold more metadata. This will equalize over time. The unmanaged_sz cluster has perfectly balanced OSD distribution (8 per node) with a flat CRUSH tree.
+**Note:** The MZ cluster shows higher VAR (0.68–2.46) because the cluster was scaled from 3 to 24 OSDs shortly before the check and the PG distribution had not finished rebalancing. The original 3 OSDs (0, 1, 2) still hold more metadata. The unmanaged_sz cluster has perfectly balanced OSD distribution (8 per node) with a flat CRUSH tree.
 
 ---
 
@@ -351,12 +377,12 @@ Present on SZ only. No custom perf-test StorageClasses exist on MZ or unmanaged_
 
 ### Cross-AZ Latency (MZ)
 - **Writes:** Each replicated write must wait for acknowledgment from replicas in different AZs. Inter-AZ latency within us-south is typically 0.5–2ms RTT, which directly adds to write latency compared to the SZ cluster where all replicas are on the same LAN segment.
-- **Reads:** Read affinity (`csi.readAffinity.enabled: true`) means reads are served from the local-zone OSD replica, so read latency should be comparable to SZ.
+- **Reads:** Read affinity (`csi.readAffinity.enabled: true`) means reads are served from the local-zone OSD replica, so read latency is expected to match SZ.
 
 ### Compact Cluster Considerations (unmanaged_sz)
 - **No rack isolation:** With `failureDomain: host` and a flat CRUSH tree (root→host), there is no rack-level fault isolation. Losing one node loses 1/3 of the cluster, but data remains available via the other 2 replicas.
 - **Control-plane co-location:** All 3 nodes run both control-plane and worker workloads. API server, etcd, and scheduler compete with OSD and benchmark VMs for CPU/memory. This may introduce performance variability not seen on dedicated-worker clusters.
-- **No encryption overhead:** Unlike MZ/SZ, unmanaged_sz has no data-at-rest or in-transit encryption, which should result in lower CPU overhead for I/O operations.
+- **No encryption overhead:** Unlike MZ/SZ, unmanaged_sz has no data-at-rest or in-transit encryption, which lowers the CPU cost of I/O operations.
 - **No read affinity:** CSI read affinity is not configured. Reads may be served from any OSD replica, though with only 3 hosts on the same LAN segment, the impact is minimal.
 - **RGW overhead:** RGW daemon is active and its 7 pools consume 304 PGs. This adds a small background load not present on MZ/SZ, though all RGW pools are essentially empty.
 - **Higher PG count:** The blockpool has 1024 PGs (vs 256 on MZ, 128 on SZ), which may provide better load distribution across OSDs for RBD workloads.
@@ -367,7 +393,7 @@ Present on SZ only. No custom perf-test StorageClasses exist on MZ or unmanaged_
 - Custom pools on MZ must use `failureDomain: zone`, on SZ `failureDomain: host` (or `rack`), and on unmanaged_sz `failureDomain: host`.
 
 ### PG Rebalancing
-- The MZ cluster was just scaled from 3→24 OSDs. PG rebalancing to the new OSDs completes rapidly since the cluster is nearly empty (603 KiB of data). All 848 PGs are already active+clean.
+- The MZ cluster was scaled from 3 to 24 OSDs shortly before the check. It held almost no data (603 KiB), so all 848 PGs were already active+clean.
 - The PG autoscaler has scaled up: blockpool 64→256 PGs, CephFS data 128→512 PGs, appropriate for 24 OSDs.
 
 ### Network Encryption Overhead
@@ -404,7 +430,7 @@ MZ and SZ have identical encryption settings (msgr2 secure mode, KMS-backed OSD 
 | Replica distribution | Across 3 AZs | Across 3 racks (same AZ) | Across 3 hosts (flat) |
 | HA level | Survives full AZ outage | Survives single host outage | Survives single host outage |
 | Encryption | Full (KMS) | Full (KMS) | None |
-| Custom pools | rep2, ec-2-1, cephfs-rep2 | rep2, ec-2-1, cephfs-rep2 | None yet |
+| Custom pools | rep2, ec-2-1, cephfs-rep2 | rep2, ec-2-1, cephfs-rep2 | None |
 | IBM Cloud CSI | Not discovered | File CSI (15 SCs) + Pool CSI | Not available (non-ROKS) |
 | RGW | No | No | Yes (1 daemon) |
 | CephFS MDS count | 1+1 | 2+2 | 1+1 (standby-replay) |
@@ -415,15 +441,14 @@ MZ and SZ have identical encryption settings (msgr2 secure mode, KMS-backed OSD 
 
 ## Ranking Results: MZ vs SZ Performance Comparison
 
-**MZ Run:** `perf-20260228-164717` (2026-02-28, ocp-virt-mz-cluster, us-south, 3 AZs)
-**SZ Run:** `perf-20260227-203655` (2026-02-27, ocp-virt-420-cluster, eu-de-1, single zone)
+The MZ ranking ran on the MZ cluster in us-south (3 AZs). The SZ ranking ran on the SZ cluster in eu-de-1 (single zone).
 **Test matrix:** 7 ODF pools x 3 tests (random-rw/4k, sequential-rw/1M, mixed-70-30/4k), medium VM, 150Gi PVC, 60s runtime.
 
 **Reports:**
 - [MZ Ranking](ranking-perf-20260228-164717.html)
 - [MZ vs SZ Comparison](compare-perf-20260228-164717-vs-perf-20260227-203655.html)
 
-> **Note:** No performance tests have been run on the unmanaged_sz cluster yet. Ranking data for unmanaged_sz is pending.
+The unmanaged_sz cluster has no ranking run, so it has no ranking data here.
 
 ### MZ Composite Ranking
 
@@ -454,26 +479,39 @@ MZ and SZ have identical encryption settings (msgr2 secure mode, KMS-backed OSD 
 *For IOPS/BW: positive = MZ better. For latency: positive = MZ worse (higher latency).*
 *rep3-virt results marked with * are unreliable due to missing random-rw/4k data.*
 
-### Analysis vs Expected Outcomes
+### Measured results against the expected effect of zone placement
 
-**Write IOPS/BW regression — CONFIRMED:**
+#### Write IOPS and bandwidth fall on MZ
 All RBD pools show 10-19% write IOPS regression on MZ. This directly reflects cross-AZ replica acknowledgment latency: each write waits for replicas in different availability zones (~0.5-2ms inter-AZ RTT). ec-2-1 shows the largest write regression (-19.0%), consistent with EC encoding across zones.
 
-**Read IOPS/BW roughly comparable — CONFIRMED:**
-Read IOPS are within 3.5% for most pools (rep3, rep2, rep3-enc, cephfs-rep2). Read affinity successfully serves reads from the local-zone OSD. cephfs-rep3 actually improved +14.9% on MZ, possibly due to the MZ cluster's 512 PGs vs SZ's 256 PGs for the CephFS data pool providing better load distribution.
+#### Read IOPS and bandwidth are about the same
+Read IOPS are within 3.5% for most pools (rep3, rep2, rep3-enc, cephfs-rep2). Read affinity successfully serves reads from the local-zone OSD. cephfs-rep3 actually improved +14.9% on MZ, which fits the MZ cluster's 512 PGs vs SZ's 256 PGs for the CephFS data pool providing better load distribution.
 
-**p99 write latency increase — CONFIRMED:**
+#### Write p99 latency rises on MZ
 Write p99 latency increased 27-182% across all pools. The most dramatic impact is on ec-2-1 (+182.3%), where EC recovery and encoding traffic crosses AZ boundaries. RBD replicated pools show 27-41% increases, directly reflecting the inter-AZ RTT.
 
-**Pool relative rankings shifted — PARTIALLY CONFIRMED:**
+#### Pool rankings change
 - rep2 moved from #2 (SZ) to #1 (MZ) by average read IOPS — with only 2 replicas needing cross-AZ acks, it suffers less write penalty
 - ec-2-1 dropped to last place on MZ (was #7 on SZ) — EC encoding/recovery across zones is expensive
 - cephfs-rep3 improved its relative position due to better PG distribution on MZ
 
-### Unexpected Findings
+### Results that differ from the expected effect
 
 1. **rep3-virt anomaly:** The MZ ranking shows dramatically lower read IOPS for rep3-virt (-32.4%), but this is likely due to the missing random-rw/4k result (0-byte fio JSON). The remaining 2 tests (sequential, mixed) still show rep3-virt having the best sequential throughput of all pools (1,772 MiB/s read, 829 MiB/s write).
 
 2. **EC cross-zone penalty is severe:** ec-2-1 write p99 latency went from 117ms (SZ) to 332ms (MZ) — a 2.8x increase. The EC encoding step distributes data chunks across zones, meaning every write touches all 3 AZs.
 
 3. **CephFS overhead stable across zones:** CephFS pools show similar read latency on both clusters (6.8-7.0ms MZ vs 6.7-7.9ms SZ), suggesting the MDS overhead dominates over the cross-AZ component for reads.
+
+## Next steps
+
+- Read [Compare ODF replication, resource profile and scale on ROKS](examples/odf-replication-scale-comparison.md) for single-zone scale and replica results.
+- Read [Compare ODF replica, EC and OSD sizing in IBM team notes](examples/vpcmigrationfactory-odf-findings-2026-10-17.md) for failure domains on VSI clusters.
+- Read [Read the szocp cluster baseline for ODF testing](szocp-cluster-baseline.md) for the unmanaged_sz cluster.
+
+## Where these come from
+
+- Repository files: `reports/compare-perf-20260228-164717-vs-perf-20260227-203655.html` and `reports/ranking-perf-20260228-164717.html` (ranking data), plus the cluster inspection notes. See `evidence/odf-cluster-comparison.md`.
+- [IBM Cloud: Understanding OpenShift Data Foundation](https://cloud.ibm.com/docs/openshift?topic=openshift-ocs-storage-prep)
+- [Ceph CRUSH maps](https://docs.ceph.com/en/reef/rados/operations/crush-map/)
+- [Ceph placement groups](https://docs.ceph.com/en/reef/rados/operations/placement-groups/)

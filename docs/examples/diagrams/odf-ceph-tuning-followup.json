@@ -1,0 +1,82 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Two tuning factors tested together and apart",
+ "legend": [
+  "Bold: the two factors crossed in the 2 x 2 test",
+  "1  VM template factor (on in cells C and D)",
+  "2  Ceph-side factor (on in cells B and D)",
+  "Grey: the VMs, OSDs and pool measured in every cell"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "a",
+   "icon": "Code",
+   "label": "VM template factor\nioThreadsPolicy=auto\nblockMultiQueue=true",
+   "x": 72,
+   "y": 200,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "b",
+   "icon": "Code",
+   "label": "Ceph-side factor\nmclock high_client_ops\n256 KiB throttle, 20 GB memory target",
+   "x": 72,
+   "y": 390,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "v",
+   "icon": "KubeVirtVM",
+   "label": "32 test VMs\nQD 32, 4 KiB",
+   "x": 560,
+   "y": 200
+  },
+  {
+   "id": "o",
+   "icon": "CephOSD",
+   "label": "24 OSDs, big-osd\n6 vCPU, 24 GiB",
+   "x": 560,
+   "y": 390
+  },
+  {
+   "id": "s",
+   "icon": "CephPool",
+   "label": "Pool rep3-virt",
+   "x": 960,
+   "y": 300
+  }
+ ],
+ "edges": [
+  {
+   "from": "a",
+   "to": "v"
+  },
+  {
+   "from": "b",
+   "to": "o"
+  },
+  {
+   "from": "v",
+   "to": "s"
+  },
+  {
+   "from": "o",
+   "to": "s"
+  }
+ ],
+ "frames": [
+  {
+   "id": "rk",
+   "type": "cloud",
+   "label": "ROKS cluster: 3 workers, 24 OSDs on rep3-virt",
+   "x": 40,
+   "y": 150,
+   "w": 1200,
+   "h": 380
+  }
+ ]
+}
