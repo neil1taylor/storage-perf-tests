@@ -1,10 +1,26 @@
-# ODF Performance Best Practices for ROKS + OpenShift Virtualization
+# Tune ODF performance for ROKS and OpenShift Virtualization
+
+Apply the ODF and Ceph settings that raise VM storage performance on ROKS, in order of effect, with the measurement behind each one and how to verify it.
 
 **Audience:** Cluster operators setting up (or auditing) an ODF/Ceph cluster on IBM Cloud ROKS that will host KubeVirt VMs.
 **Goal:** Tell you what to change before running production VM workloads, and cite the experiment behind each recommendation so you can decide whether your situation matches.
-**Last updated:** 2026-06-09
 
----
+## By the end of this guide you will
+
+- Apply the settings in order of effect.
+- Know the measured effect of each setting and its trade-off.
+- Verify the settings are active and baseline your own cluster.
+
+## Terms used in this guide
+
+- **ROKS (Red Hat OpenShift on IBM Cloud)**: IBM's managed OpenShift service. IBM runs the control plane; you run the workers.
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
+- **Ceph**: an open-source distributed storage system. ODF uses it to provide block, file and object storage.
+- **OSD (Object Storage Daemon)**: the Ceph process that stores data on one disk.
+- **KubeVirt**: the open-source project behind OpenShift Virtualization. It runs virtual machines as pods.
+- **QD (queue depth)**: the number of I/O requests a test keeps in flight at once.
+- **IOPS**: input/output operations per second, the count of reads and writes a storage system completes each second.
+- **fio (Flexible I/O Tester)**: the open-source tool that generates the test I/O and reports IOPS, bandwidth and latency.
 
 ## Plain English Summary
 
@@ -12,7 +28,7 @@ If you don't speak Ceph and just want to know what to apply:
 
 - **Do this first (Step 2 below):** patch the StorageCluster to use `resourceProfile: performance`. This doubles each OSD's CPU and memory and is the single biggest knob in the whole guide. It roughly doubles peak throughput, lets the cluster smoothly handle 2-4× more concurrent VMs before slowdown, and avoids the early latency cliff you hit on the default `balanced` profile (we measured OSD CPU exhaustion at just 4 active VMs running mixed-70-30 I/O).
 
-- **Optional, no extra cost (Step 2b below):** if your workload sometimes has 30+ VMs hitting storage at once, also raise `osd_memory_target` to 20 GiB. No restart, no extra CPU — just memory you probably had spare. It roughly halves the worst 1% of operation times at saturation (e.g. 196 ms → 67 ms at 32 active VMs, 801 ms → 396 ms at 64). Caveat: as of ODF 4.20, Rook silently skips propagating this key — push it directly with `ceph config set` as well (the wrappers do this for you).
+- **Optional, no extra cost (Step 2b below):** if your workload sometimes has 30+ VMs hitting storage at once, also raise `osd_memory_target` to 20 GiB. No restart, no extra CPU — just memory that is likely spare. It roughly halves the worst 1% of operation times at saturation (e.g. 196 ms → 67 ms at 32 active VMs, 801 ms → 396 ms at 64). Caveat: as of ODF 4.20, Rook silently skips propagating this key — push it directly with `ceph config set` as well (the wrappers do this for you).
 
 - **Only if you genuinely need 50+ active small VMs at high throughput (Step 3):** the heavier "big-osd" override gives each OSD 6 CPU + 24 GiB. Adds about 14 % more peak IOPS over `performance` but reserves +96 CPU cluster-wide, and on the reference cluster pushes the small-VM scheduling ceiling down to 48-55 (we measured `Insufficient CPU` failures at 56 VMs). Check `oc adm top nodes` first; on smaller hosts the reservation doesn't fit.
 
@@ -62,7 +78,7 @@ Three things to keep in mind when reading the numbers in this staircase. All thr
 
 **p99 latency is 2–3× wider.** The same four samples produced write p99 of 52.7 / 78.1 / 83.4 / 93.8 ms and read p99 of 30.0 / 61.1 / 69.7 / 87.6 ms. With 60–90 s measurement windows, single p99 numbers are best read as "order of magnitude," not literal values. Where multiple samples exist, this doc reports p99 as a range.
 
-**Fresh-VM single-QD ≠ QD-ladder same-QD row.** A QD-ladder run sweeps QD=1 → 2 → 4 → … → 64 in sequence with the same VMs reused. By the time QD=32 (the 6th rung) is measured, those VMs have been running fio continuously for ~25 min — OSDs are mid-compaction, BlueStore caches dirty, RBD image state evolved. The QD-ladder QD=32 row in `tune-20260608-061514` came in at 267k IOPS vs ~341k for the three fresh-VM single-QD samples — a 22% gap that's pure methodology, not config. **Compare like with like:** the ladder is for *curve shape*; fresh-VM single-QD runs are for *absolute* deltas between configs.
+**Fresh-VM single-QD ≠ QD-ladder same-QD row.** A QD-ladder run sweeps QD=1 → 2 → 4 → … → 64 in sequence with the same VMs reused. By the time QD=32 (the 6th rung) is measured, those VMs have been running fio continuously for ~25 min — OSDs are mid-compaction, BlueStore caches dirty, RBD image state evolved. The QD-ladder QD=32 row in the ladder run came in at 267k IOPS vs ~341k for the three fresh-VM single-QD samples — a 22% gap that's pure methodology, not config. **Compare like with like:** the ladder is for *curve shape*; fresh-VM single-QD runs are for *absolute* deltas between configs.
 
 ### Step 0 — Default state after the ROKS ODF addon installs
 
@@ -114,7 +130,7 @@ Honest note: this measurement is at the rate-capped density workload, not the sa
 
 Source: [odf-replication-scale-comparison.md](../examples/odf-replication-scale-comparison.md).
 
-**Three-profile uncapped density curves on this cluster** (paired runs 2026-06-08/09, 4 KiB mixed-70-30, fresh VMs per step):
+**Three-profile uncapped density curves on this cluster** (paired runs, 4 KiB mixed-70-30, fresh VMs per step):
 
 | VMs | balanced IOPS | performance IOPS | big-osd IOPS | balanced p99 | performance p99 | big-osd p99 |
 |----:|--------------:|-----------------:|-------------:|-------------:|----------------:|------------:|
@@ -154,9 +170,9 @@ oc -n openshift-storage exec deploy/rook-ceph-tools -- \
   ceph config set osd osd_memory_target 20000000000
 ```
 
-Then verify with `ceph config get osd osd_memory_target` (should return `20000000000`, not `4294967296`).
+Then verify with `ceph config get osd osd_memory_target` (it returns `20000000000`, not `4294967296`).
 
-Measured impact (run `scale-tuned-20260609-123256`, paired with `scale-tuned-20260608-172541` for plain performance):
+Measured impact (paired runs):
 
 | VMs | plain performance | + memtarget=20G | Write p99 Δ | IOPS Δ |
 |----:|------------------:|----------------:|------------:|-------:|
@@ -174,7 +190,7 @@ If latency-bound at saturation: take this step. It costs no CPU and no apply-cyc
 
 **Important: this does NOT replace big-osd.** big-osd's IOPS advantage at saturation (345 k vs 228 k at c=32 vs plain performance) comes from the +CPU, not the cache. Adding memtarget alone to performance recovers most of big-osd's latency advantage but **none** of its peak-IOPS advantage. The two levers buy different things.
 
-Source: `results/scale-test/rep3-virt/ramp.csv` from run `scale-tuned-20260609-123256` (performance + 20 G memtarget); paired baseline `scale-tuned-20260608-172541` (plain performance).
+Source: `results/scale-test/rep3-virt/ramp.csv` from the performance + 20 G memtarget run, with a paired plain-performance baseline run.
 
 ### Step 3 — Apply `big-osd` resource override + `osd_memory_target`
 
@@ -209,9 +225,9 @@ Measured at 32 VMs × QD=32, mixed-70-30, uncapped, **fresh VMs** (see methodolo
 
 **The staircase is steeply diminishing.** `balanced → performance` roughly **doubles** aggregate IOPS at saturation; `performance → big-osd` adds **another ~34%**. Most of big-osd's lift over balanced is already captured by moving to performance. Stop at performance unless you specifically need that last 34% and have the host budget — see the cost line below.
 
-*(The balanced row is from 2026-06-04 pre-iothreads-merge; performance and big-osd rows are with today's iothreads-enabled VM template. The `balanced → performance` delta is therefore "balanced no-iothreads → performance + iothreads" — slightly overstated because iothreads itself helps balanced. The same-day balanced + iothreads sample landed at 128,983 IOPS; comparing apples-to-apples on iothreads gives `balanced+io → performance+io = +97% IOPS`. Either way, the doubling holds.)*
+*(The balanced row is from before the iothreads merge; performance and big-osd rows are with today's iothreads-enabled VM template. The `balanced → performance` delta is therefore "balanced no-iothreads → performance + iothreads" — slightly overstated because iothreads itself helps balanced. The same-day balanced + iothreads sample landed at 128,983 IOPS; comparing apples-to-apples on iothreads gives `balanced+io → performance+io = +97% IOPS`. Either way, the doubling holds.)*
 
-**QD response curve** at big-osd (one ladder run, `tune-20260608-061514`, same 32 VMs reused across QDs — read as *shape*, not absolutes):
+**QD response curve** at big-osd (one ladder run, same 32 VMs reused across QDs — read as *shape*, not absolutes):
 
 | QD | Total IOPS | BW MB/s | Read p99 ms | Write p99 ms |
 |---:|---:|---:|---:|---:|
@@ -225,19 +241,19 @@ Measured at 32 VMs × QD=32, mixed-70-30, uncapped, **fresh VMs** (see methodolo
 
 The shape tells you:
 
-- **Throughput keeps climbing all the way to QD=64** (+14% over QD=32) and probably further. The cluster's true peak at this VM count is past where we've measured.
+- **Throughput keeps climbing all the way to QD=64** (+14% over QD=32) and likely further. The cluster's true peak at this VM count is past where we've measured.
 - **Practical sweet spot is QD=8** — 171k IOPS at 14.9 ms read / 27.4 ms write p99. Past QD=16 the IOPS gain comes at disproportionate tail-latency cost.
 - **No point on this curve hits a 5 ms write-p99 SLA** at 32 VMs uncapped. That SLA only makes sense with the rate-cap from Step 2's density measurement.
 
-**Gap closed 2026-06-08:** the `performance → big-osd` jump is **+34% IOPS**, NOT another 2.89×. The big-osd row in the table above reflects the direct comparison.
+**Gap closed:** the `performance → big-osd` jump is **+34% IOPS**, NOT another 2.89×. The big-osd row in the table above reflects the direct comparison.
 
 Cost: 6 × 24 OSDs = **144 vCPU** and **576 GiB** of OSD requests cluster-wide. Fits on the reference cluster (288 vCPU / 1152 GiB) with headroom; check explicitly on smaller hardware. Apply/restore cycle is ~10–15 min per change (one full OSD roll).
 
-**VM-density ceiling on this cluster (uncapped, big-osd):** the 144-vCPU OSD reservation leaves ~144 vCPU for guests on the 288-vCPU cluster. The uncapped ramp (run `scale-tuned-20260608-102554`) peaked at **c=32 → 345k IOPS** then regressed (c=40→338k, c=48→305k); at c=56 one VM hit `0/3 nodes are available: 3 Insufficient cpu` and never reached Running. The small-VM (2-vCPU) **scheduling ceiling on big-osd sits between 48 and 55 VMs** on this cluster — past the c=32 IOPS saturation point, so mostly informational unless you're explicitly density-bound. On smaller hosts than the reference, big-osd's reservation share may not leave room even for c=32; check `oc adm top nodes` before opting in.
+**VM-density ceiling on this cluster (uncapped, big-osd):** the 144-vCPU OSD reservation leaves ~144 vCPU for guests on the 288-vCPU cluster. The uncapped ramp  peaked at **c=32 → 345k IOPS** then regressed (c=40→338k, c=48→305k); at c=56 one VM hit `0/3 nodes are available: 3 Insufficient cpu` and never reached Running. The small-VM (2-vCPU) **scheduling ceiling on big-osd sits between 48 and 55 VMs** on this cluster — past the c=32 IOPS saturation point, so mostly informational unless you're explicitly density-bound. On smaller hosts than the reference, big-osd's reservation share may not leave room even for c=32; check `oc adm top nodes` before opting in.
 
 **Pick by the binding constraint:** the three-profile table under Step 2 shows that **big-osd's win over performance is per-VM throughput and tail latency in the c≤16 range** (12 ms vs 42 ms write p99 at c=16; +15 to +25 % more IOPS), at the cost of +48 cluster vCPU and the scheduling ceiling above. If your workload sits in the c=8-32 zone and you have the host budget, big-osd is a real upgrade. If you're chasing density past c=48, big-osd is the wrong direction — performance places c=64 where big-osd can't schedule.
 
-Source: [odf-osd-resource-tuning-2026-06-04.md](../examples/odf-osd-resource-tuning-2026-06-04.md); 4 GiB target discovery in [odf-ceph-tuning-followup-2026-06-06.md §"Cluster Baseline and Phase 0 Finding"](../examples/odf-ceph-tuning-followup-2026-06-06.md); density-ceiling ramp in `results/scale-test/rep3-virt/ramp.csv` (run `scale-tuned-20260608-102554`).
+Source: [odf-osd-resource-tuning-2026-06-04.md](../examples/odf-osd-resource-tuning-2026-06-04.md); 4 GiB target discovery in [odf-ceph-tuning-followup-2026-06-06.md §"Cluster Baseline and Phase 0 Finding"](../examples/odf-ceph-tuning-followup-2026-06-06.md); density-ceiling ramp in `results/scale-test/rep3-virt/ramp.csv` .
 
 ### Step 4 — Enable iothreads + multiqueue on the VM template
 
@@ -314,9 +330,9 @@ Source: [odf-ceph-tuning-followup-2026-06-06.md](../examples/odf-ceph-tuning-fol
 
 ### Where most operators should land
 
-Updated 2026-06-09 after isolating memtarget from CPU and measuring all four rungs on the same uncapped methodology.
+This table isolates memtarget from CPU and measures all four rungs on the same uncapped methodology.
 
-| Cluster size class | Recommended rungs | Why |
+| Cluster size class | Rungs to use | Why |
 |---|---|---|
 | **Most clusters, including reference-class** | Step 0 → 1 → 2 → 4 — `performance` profile + iothreads, stop there | The `balanced → performance` jump nearly **doubles** peak IOPS (+92%, 158k → 303k) for +48 cluster vCPU. The further `performance → big-osd` jump adds only **+14% peak IOPS** for another +48 vCPU / +384 GiB. |
 | Latency-bound at saturation, no extra CPU | Step 0 → 1 → 2 → **2b** → 4 — add `osd_memory_target=20G` on `performance` | Halves write p99 at c≥32 (196 ms → 67 ms at c=32, 801 ms → 396 ms at c=64) for ~16 GiB of unused RAM per OSD. Slight IOPS cost (−11 to −23 % at saturation, cache-fill coalescing). No OSD pod roll. |
@@ -337,7 +353,7 @@ These would each be a single tune-sweep run away — if a particular gap matters
 
 Lookup tables for every knob the staircase touches, plus the things to avoid. Useful when you know what you want to change and need the default / measured-impact / cost row at a glance.
 
-| # | Knob | Default | Recommended | Measured impact | Cost / risk |
+| # | Knob | Default | Value to apply | Measured impact | Cost / risk |
 |---|---|---|---|---|---|
 | 1 | Pool for VM data disks | n/a | **`ocs-storagecluster-ceph-rbd-virtualization`** (the OOB "virt" SC) | Custom pools without VM-optimized image features showed ~7× worse write IOPS | None — it's already there |
 | 2 | If creating custom RBD pools | n/a | Match: `imageFeatures: layering,deep-flatten,exclusive-lock,object-map,fast-diff`, `mapOptions: krbd:rxbounce`, `targetSizeRatio: 0.1`, `deviceClass: ssd` | Without `exclusive-lock` write caching is disabled (multi-× write penalty); without `rxbounce` guest OS sees CRC errors | StorageClass parameters are immutable — get them right at creation |
@@ -347,14 +363,14 @@ Lookup tables for every knob the staircase touches, plus the things to avoid. Us
 | 6 | `failureDomain` | Set by ocs-operator from cluster topology (usually `rack` on ROKS) | **Don't override per-pool.** Match the cluster-level value | Mismatched pool-level domains cause CRUSH PG distribution skew | Custom EC pools may not fit if cluster has too few failure domains |
 | 7 | `osd_memory_target` | Reef default 4 GiB regardless of resource limits | Raise to 20 G via `cephConfig.osd.osd_memory_target` whenever workload hits c≥32, even without raising the OSD pod resource limit | The cgroup-ratio auto-scaling is **not active** on ROKS — request alone does not increase the BlueStore cache. Standalone (Step 2b) halves write p99 at saturation; paired with `big-osd` (Step 3) it also keeps tail latency low under +CPU. Note: Rook may silently skip propagating this key — the wrappers push it via `ceph config set` directly as a workaround | Without this, the BlueStore cache stays at 4 GiB regardless of pod resources or working-set size |
 
-**Optional / opt-in knobs (don't apply blindly):**
+Optional / opt-in knobs (don't apply blindly):
 
 | # | Knob | Apply when | Measured impact | Why it's optional |
 |---|---|---|---|---|
 | 8 | `big-osd` resource override (`storageDeviceSets[].resources` = 6 vCPU / 24 GiB) | `performance` profile isn't enough and you have host CPU/RAM to spare | 2.89× IOPS, 5× better write p99 vs `balanced` (at 32 VMs × QD=32 uncapped) | Doesn't fit on smaller hosts; needs `osd_memory_target` set to cash in (see #7) |
 | 9 | mclock + BlueStore throttle + 20 GB memtarget bundle | Read tail latency is the specific complaint and you accept a small IOPS cost | Read p99 −29%, IOPS −4% on big-osd base | **Do not combine with #5 iothreads** — interaction is strongly negative (IOPS −8.5%, both p99s more than double) |
 
-**Don't bother / don't do:**
+Don't bother / don't do:
 
 | What | Why |
 |---|---|
@@ -422,7 +438,7 @@ Replication cost is real and **non-linear** at the tail:
 | Pool | VM ceiling @ 500 IOPS/VM, 5 ms p99 | Total IOPS | Comment |
 |---|---|---|---|
 | rep3-virt, `balanced` | 32 | 31,936 | Safe prod default |
-| rep3-virt, `performance` | 48 | 47,904 | Recommended where the host budget allows |
+| rep3-virt, `performance` | 48 | 47,904 | Applies where the host budget allows |
 | rep2, `balanced` | 40 | 39,920 | +25% over rep3-balanced |
 | rep1, `balanced` | 64 | 63,872 | +100% over rep3-balanced — **no redundancy, benchmarking only** |
 
@@ -451,7 +467,7 @@ spec:
 
 This decouples the data-disk virtio submission ring from the rest of the VM's emulator thread and lets multi-vCPU guests issue I/O in parallel queues.
 
-Measured impact (2026-06-06, on big-osd base, mixed-70-30, 32 VMs × QD=32):
+Measured impact (on big-osd base, mixed-70-30, 32 VMs × QD=32):
 
 - Write p99: 52.7 ms → 39.6 ms (−25%)
 - Read p99: 30.0 ms → 14.0 ms (−53%)
@@ -482,7 +498,7 @@ Evidence: [failure-domains-and-topology.md](../concepts/failure-domains-and-topo
 
 ODF's `resourceProfile` and `storageDeviceSets[].resources` control the pod's **cgroup limits**. They don't control the BlueStore cache size. In Ceph Reef, `osd_memory_target` defaults to **4 GiB regardless of how much memory the pod is allowed**. There's a cgroup-ratio auto-scaling mechanism that's supposed to take ~¼ of the cgroup, but on these ROKS workers it doesn't activate.
 
-The practical consequence: setting `storageDeviceSets[].resources.requests.memory = 24Gi` without also setting `osd_memory_target` leaves the OSD's cache at 4 GiB. You get the CPU bump from `big-osd` but not the read-tail improvement Ceph documentation implies you should.
+The practical consequence: setting `storageDeviceSets[].resources.requests.memory = 24Gi` without also setting `osd_memory_target` leaves the OSD's cache at 4 GiB. You get the CPU bump from `big-osd` but not the read-tail improvement Ceph documentation implies.
 
 The fix:
 
@@ -514,7 +530,7 @@ How: applied via `StorageCluster.spec.storageDeviceSets[0].resources` (the docum
 
 Pair with #7 (`osd_memory_target`) — without it you only get the CPU benefit.
 
-Measured impact (2026-06-04 baseline, 2026-06-07 rerun confirmed):
+Measured impact (baseline, confirmed by a rerun):
 
 | Metric | `balanced` default | `big-osd` |
 |---|---|---|
@@ -552,7 +568,7 @@ Measured impact (vs big-osd base, 32 VMs × QD=32):
 - IOPS −4%
 - Write p99 essentially unchanged
 
-**Critical:** do not stack with iothreads (#5). The 2×2 factorial we ran in 2026-06-06 showed:
+**Critical:** do not stack with iothreads (#5). The 2×2 factorial showed:
 
 | Combination | IOPS Δ | Write p99 Δ | Read p99 Δ |
 |---|---|---|---|

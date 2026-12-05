@@ -1,4 +1,6 @@
-# OpenShift Virtualization
+# Understand OpenShift Virtualization as the test harness
+
+Learn how OpenShift Virtualization (KubeVirt) runs VMs on Kubernetes, how VM disks and cloud-init work, and how the suite uses VMs to test storage.
 
 [Back to Index](../index.md)
 

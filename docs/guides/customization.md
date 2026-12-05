@@ -1,8 +1,30 @@
-# Customization
+# Add pools, fio profiles and VM sizes to the test suite
+
+Extend the storage test suite by adding ODF or IBM Cloud pools, writing fio profiles, and changing VM sizes, images, concurrency, timeouts and PVC sizes.
 
 [Back to Index](../index.md)
 
 This page explains how to extend the test suite — adding storage pools, creating fio profiles, adjusting VM sizes, and modifying fio parameters.
+
+## By the end of this guide you will
+
+- Add a storage pool to the test matrix.
+- Create a custom fio profile.
+- Change VM sizes, image, concurrency, timeouts and PVC sizes.
+
+## Terms used in this guide
+
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
+- **Pool**: a Ceph logical group of data with one protection policy, either replication or erasure coding.
+- **StorageClass**: a Kubernetes object that says which storage backend and settings to use when a volume is requested.
+- **fio (Flexible I/O Tester)**: the open-source tool that generates the test I/O and reports IOPS, bandwidth and latency.
+- **PVC (PersistentVolumeClaim)**: a request for a volume. Kubernetes creates the volume from the StorageClass the claim names.
+- **QD (queue depth)**: the number of I/O requests a test keeps in flight at once.
+
+## Before you begin
+
+- A working test suite checkout. See [Prepare a ROKS cluster and tools for the storage tests](prerequisites.md).
+- Familiarity with the settings in [Look up every 00-config.sh setting for the test suite](configuration-reference.md).
 
 ## Adding a Storage Pool
 
@@ -74,7 +96,7 @@ Or keep `FILE_CSI_DISCOVERY="auto"` and the script will discover all `vpc-file` 
 
 ### Variable Block-Size Profile
 
-For profiles where the block-size loop should apply (like sequential-rw or random-rw):
+For profiles where the block-size loop applies (like sequential-rw or random-rw):
 
 1. Create a new `.fio` file in `fio-profiles/`:
 
@@ -187,7 +209,7 @@ declare -a VM_SIZES=(
 
 Format: `label:vCPU_count:memory`
 
-**Constraints:**
+Constraints:
 - Labels must be lowercase alphanumeric (used in K8s resource names)
 - vCPU and memory must not exceed the bare metal worker's capacity
 - KubeVirt assigns dedicated CPU cores; ensure the node has enough
@@ -207,7 +229,7 @@ List available DataSources:
 oc get datasource -n openshift-virtualization-os-images
 ```
 
-**Requirements:**
+Requirements:
 - The DataSource must exist in the specified namespace with a ready PVC
 - The image must support cloud-init (most cloud images do)
 - The image must support the `fedora` user or you need to update the cloud-init template

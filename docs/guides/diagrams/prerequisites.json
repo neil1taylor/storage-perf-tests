@@ -1,0 +1,76 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "What the test suite needs before it runs",
+ "legend": [
+  "Bold: set up in this guide",
+  "1  ROKS cluster",
+  "2  OpenShift Data Foundation",
+  "3  OpenShift Virtualization",
+  "4  CLI tools"
+ ],
+ "legend_width": 520,
+ "nodes": [
+  {
+   "id": "n0",
+   "icon": "BareMetal",
+   "label": "ROKS cluster\nbare metal workers",
+   "x": 72,
+   "y": 230,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "n1",
+   "icon": "BlockVolume",
+   "label": "OpenShift Data\nFoundation",
+   "x": 272,
+   "y": 230,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "n2",
+   "icon": "VirtualServer",
+   "label": "OpenShift\nVirtualization",
+   "x": 472,
+   "y": 230,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "n3",
+   "icon": "User",
+   "label": "CLI tools on\nyour workstation",
+   "x": 672,
+   "y": 230,
+   "new": true,
+   "callout": 4
+  }
+ ],
+ "edges": [
+  {
+   "from": "n0",
+   "to": "n1"
+  },
+  {
+   "from": "n1",
+   "to": "n2"
+  },
+  {
+   "from": "n2",
+   "to": "n3"
+  }
+ ],
+ "frames": [
+  {
+   "id": "cloud",
+   "type": "cloud",
+   "label": "IBM Cloud",
+   "x": 40,
+   "y": 160,
+   "w": 832,
+   "h": 260
+  }
+ ]
+}

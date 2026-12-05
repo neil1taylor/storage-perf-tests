@@ -1,10 +1,38 @@
-# Running Tests
+# Run the storage performance test suite on ROKS
+
+Run the storage test suite script by script: set up pools, find file and block storage, run fio in VMs, aggregate results, build reports and clean up.
 
 [Back to Index](../index.md)
 
 This page walks through running the test suite step by step, explaining what each script does and what to expect.
 
-## Before You Start
+## By the end of this guide you will
+
+- Set up the storage pools and discover file and block storage.
+- Run the fio tests and aggregate the results.
+- Build reports and clean up the test resources.
+
+![Five bold stages in order: storage pools, discovered file and block storage, test VMs running fio, aggregated results CSV, and reports.](images/running-tests.drawio.svg)
+
+[Download the diagram](images/running-tests.drawio.svg) to open and edit it in draw.io. Bold labels are created in this guide; grey labels already exist.
+
+1. Storage pools (Step 1)
+2. File and block storage discovered (Step 2)
+3. Test VMs run fio (Step 3)
+4. Aggregated results CSV (Step 4)
+5. Reports (Step 5)
+
+## Terms used in this guide
+
+- **Run ID**: the name of one test run, such as `perf-<date>-<time>`. Results and reports are stored under it.
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
+- **Pool**: a Ceph logical group of data with one protection policy, either replication or erasure coding.
+- **fio (Flexible I/O Tester)**: the open-source tool that generates the test I/O and reports IOPS, bandwidth and latency.
+- **PVC (PersistentVolumeClaim)**: a request for a volume. Kubernetes creates the volume from the StorageClass the claim names.
+- **QD (queue depth)**: the number of I/O requests a test keeps in flight at once.
+- **KubeVirt**: the open-source project behind OpenShift Virtualization. It runs virtual machines as pods.
+
+## Before you begin
 
 1. Ensure all [prerequisites](prerequisites.md) are met
 2. Review [configuration](configuration-reference.md) and adjust `00-config.sh` if needed
@@ -16,14 +44,14 @@ This page walks through running the test suite step by step, explaining what eac
 ./01-setup-storage-pools.sh
 ```
 
-**What it does:**
+What it does:
 - Creates CephBlockPools in the `openshift-storage` namespace for each RBD pool defined in `ODF_POOLS` (except rep3/rep3-virt/rep3-enc, which use the default ROKS pools)
 - Creates CephFilesystems for CephFS pools (except cephfs-rep3, which uses the OOB CephFilesystem)
 - Creates corresponding StorageClasses with the `perf-test-sc-` prefix, configured with VM-optimized RBD image features (`exclusive-lock`, `object-map`, `fast-diff`) and `mapOptions: krbd:rxbounce` for RBD pools, or CephFS-specific parameters for CephFS pools
 - Waits for each pool to reach `Ready` state (including MDS pod initialization for CephFS pools)
 - If `rep3-enc` is in the pool list, creates the `ceph-csi-kms-token` secret in the test namespace (required for encrypted PVC provisioning). See [Encrypted Storage Setup](encrypted-storage-setup.md) for details.
 
-**Expected output:**
+Expected output:
 ```
 [config] Run ID: perf-20260214-103000
 [INFO] Creating CephBlockPool: perf-test-rep2 (replicated, size=2)
@@ -35,7 +63,7 @@ This page walks through running the test suite step by step, explaining what eac
 
 **Duration:** 2-5 minutes
 
-**Verify:**
+Verify:
 ```bash
 oc get cephblockpool -n openshift-storage | grep perf-test
 oc get sc | grep perf-test
@@ -47,14 +75,14 @@ oc get sc | grep perf-test
 ./02-setup-file-storage.sh
 ```
 
-**What it does:**
+What it does:
 - If `FILE_CSI_DISCOVERY=auto`, discovers all `vpc-file` StorageClasses on the cluster
 - If `FILE_CSI_DEDUP=true` (the default), filters out `-metro-`, `-retain-`, `-regional*`, `-eit*`, and `-min-iops*` StorageClass variants (metro/retain produce identical I/O on single-zone clusters; regional SCs require IBM support allowlisting; EIT is unsupported on RHCOS; min-iops is too slow for fio benchmarks)
 - If the Pool CSI driver is installed (CRD `filesharepools.storage.ibmcloud.io` exists), creates a FileSharePool and waits for the auto-created StorageClass
 - Writes the filtered list to `results/file-storage-classes.txt`
 - Falls back to the `FILE_CSI_PROFILES` list if discovery finds nothing
 
-**Expected output:**
+Expected output:
 ```
 [INFO] Discovering IBM Cloud File CSI StorageClasses...
 [INFO] Found 17 vpc-file StorageClasses
@@ -75,7 +103,7 @@ Set `FILE_CSI_DEDUP=false` to include all variants (useful for multi-zone cluste
 ./03-setup-block-storage.sh
 ```
 
-**What it does:**
+What it does:
 - Discovers IBM Cloud Block CSI StorageClasses on VSI clusters
 - Filters out `-metro-` and `-retain-` variants when `BLOCK_CSI_DEDUP=true`
 - Writes the list to `results/block-storage-classes.txt`
@@ -271,13 +299,13 @@ Alternatively, re-run with `--pool` to test only the pools you missed.
 ./05-collect-results.sh
 ```
 
-**What it does:**
+What it does:
 - Walks the `results/` directory tree
 - Parses every fio JSON file using `jq`
 - Extracts key metrics (IOPS, bandwidth, average latency, p99 latency) for reads and writes
 - Produces an aggregated CSV file in `reports/`
 
-**Expected output:**
+Expected output:
 ```
 [INFO] Aggregating results into reports/perf-20260214-103000-results.csv
 [INFO] CSV generated: reports/perf-20260214-103000-results.csv (2847 rows)
@@ -291,14 +319,14 @@ Alternatively, re-run with `--pool` to test only the pools you missed.
 ./06-generate-report.sh
 ```
 
-**What it does:**
+What it does:
 - Reads the aggregated CSV
 - Generates three report formats in `reports/`:
   1. **HTML Dashboard** — Interactive Chart.js charts with filter dropdowns
   2. **Markdown Summary** — Text tables with key metrics
   3. **XLSX Workbook** — Excel file with raw data and summary charts (requires `openpyxl`; skipped with a warning if not installed)
 
-**Expected output:**
+Expected output:
 ```
 [INFO] Generating Markdown report: reports/perf-20260214-103000-report.md
 [INFO] Generating HTML dashboard: reports/perf-20260214-103000-dashboard.html

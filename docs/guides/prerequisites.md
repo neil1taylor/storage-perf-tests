@@ -1,8 +1,38 @@
-# Prerequisites
+# Prepare a ROKS cluster and tools for the storage tests
+
+Set up a ROKS bare metal cluster with ODF and OpenShift Virtualization, install the CLI tools, and run the checklist that confirms the suite can start.
 
 [Back to Index](../index.md)
 
 This page provides detailed setup instructions for everything you need before running the test suite. Follow each section in order and use the verification checklist at the end to confirm everything is ready.
+
+## By the end of this guide you will
+
+- Prepare a ROKS cluster with bare metal workers.
+- Install ODF and OpenShift Virtualization.
+- Install the CLI tools and pass the verification checklist.
+
+![A ROKS cluster, OpenShift Data Foundation, OpenShift Virtualization and CLI tools on your workstation, each in bold and numbered in the order this guide sets them up.](images/prerequisites.drawio.svg)
+
+[Download the diagram](images/prerequisites.drawio.svg) to open and edit it in draw.io. Bold labels are created in this guide; grey labels already exist.
+
+1. ROKS cluster
+2. OpenShift Data Foundation
+3. OpenShift Virtualization
+4. CLI tools
+
+## Terms used in this guide
+
+- **ROKS (Red Hat OpenShift on IBM Cloud)**: IBM's managed OpenShift service. IBM runs the control plane; you run the workers.
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
+- **KubeVirt**: the open-source project behind OpenShift Virtualization. It runs virtual machines as pods.
+- **PVC (PersistentVolumeClaim)**: a request for a volume. Kubernetes creates the volume from the StorageClass the claim names.
+- **StorageClass**: a Kubernetes object that says which storage backend and settings to use when a volume is requested.
+
+## Before you begin
+
+- An IBM Cloud account that can create a ROKS cluster.
+- A workstation where you can install CLI tools.
 
 ## 1. IBM Cloud ROKS Cluster
 
@@ -14,10 +44,10 @@ You need an OpenShift cluster on IBM Cloud with **bare metal workers**.
 2. Navigate to **OpenShift** > **Clusters** > **Create**
 3. Key settings:
    - **Infrastructure:** VPC
-   - **OpenShift version:** 4.14+ (latest stable recommended)
+   - **OpenShift version:** 4.14+ (use the latest stable)
    - **Worker pool machine type:** `bx3d` (bare metal with NVMe)
    - **Workers per zone:** Minimum 3 (for Ceph quorum)
-   - **Zones:** **Single zone recommended.** This test suite is designed for single-zone clusters. With 3 workers and `failureDomain: host`, only ODF pools needing ≤3 failure domains will work (rep2, rep3, ec-2-1). EC pools like ec-2-2 (needs 4 hosts) and ec-4-2 (needs 6 hosts) are excluded by default. Additionally, the `FILE_CSI_DEDUP` setting filters out File CSI `-metro-` and `-retain-` variants that are redundant on single-zone clusters. For multi-zone testing, set `FILE_CSI_DEDUP=false` and add EC pools matching your host count.
+   - **Zones:** **Single zone.** This test suite is designed for single-zone clusters. With 3 workers and `failureDomain: host`, only ODF pools needing ≤3 failure domains will work (rep2, rep3, ec-2-1). EC pools like ec-2-2 (needs 4 hosts) and ec-4-2 (needs 6 hosts) are excluded by default. Additionally, the `FILE_CSI_DEDUP` setting filters out File CSI `-metro-` and `-retain-` variants that are redundant on single-zone clusters. For multi-zone testing, set `FILE_CSI_DEDUP=false` and add EC pools matching your host count.
 
 ### Why Bare Metal?
 
@@ -40,7 +70,7 @@ ibmcloud oc cluster config --cluster <cluster-name> --admin
 oc get nodes
 ```
 
-You should see your bare metal worker nodes listed with status `Ready`.
+The output lists your bare metal worker nodes with status `Ready`.
 
 ## 2. OpenShift Data Foundation (ODF)
 
@@ -61,7 +91,7 @@ ODF provides the Ceph storage backend.
 3. Select **Internal** mode
 4. Choose the local NVMe devices on your bare metal workers
 5. On the **Configure Performance** screen, select the performance profile:
-   - **Lean** — Minimum resources; not recommended for performance testing
+   - **Lean** — Minimum resources; unsuitable for performance testing
    - **Balanced** — Default; suitable for general workloads
    - **Performance** — Recommended for this test suite; allocates more CPU/memory to Ceph daemons
 
@@ -81,7 +111,7 @@ oc get cephcluster -n openshift-storage
 oc get sc ocs-storagecluster-ceph-rbd
 ```
 
-The Ceph cluster should show `HEALTH_OK` and the StorageClass should exist.
+The Ceph cluster shows `HEALTH_OK` and the StorageClass exists.
 
 See [Ceph and ODF](../concepts/ceph-and-odf.md) for background on how ODF works.
 

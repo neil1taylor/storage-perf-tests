@@ -1,8 +1,24 @@
-# Understanding Results
+# Read storage test results from raw fio JSON to reports
+
+Read the test suite output from raw fio JSON through the aggregated CSV to the HTML dashboard, and compare results with VMware vSAN HCIBench figures.
 
 [Back to Index](../index.md)
 
 This page explains how to read and analyze the test suite output — from raw fio JSON to the HTML dashboard. After running `05-collect-results.sh` and `06-generate-report.sh`, you'll have several report formats to work with.
+
+## By the end of this guide you will
+
+- Know where results are stored.
+- Read the CSV, dashboard, Markdown report and XLSX workbook.
+- Compare results with other runs and with vSAN HCIBench.
+
+## Terms used in this guide
+
+- **fio (Flexible I/O Tester)**: the open-source tool that generates the test I/O and reports IOPS, bandwidth and latency.
+- **IOPS**: input/output operations per second, the count of reads and writes a storage system completes each second.
+- **Run ID**: the name of one test run, such as `perf-<date>-<time>`. Results and reports are stored under it.
+- **Pool**: a Ceph logical group of data with one protection policy, either replication or erasure coding.
+- **QD (queue depth)**: the number of I/O requests a test keeps in flight at once.
 
 ## Result Directory Structure
 

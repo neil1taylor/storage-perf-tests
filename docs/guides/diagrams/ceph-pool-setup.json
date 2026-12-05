@@ -1,0 +1,71 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Custom CephBlockPool and its StorageClass",
+ "legend": [
+  "Bold: created in this guide",
+  "1  CephBlockPool my-custom-pool (Step 2)",
+  "2  StorageClass for the pool (Step 3)",
+  "Grey: already on the cluster or created by your workload"
+ ],
+ "legend_width": 520,
+ "nodes": [
+  {
+   "id": "n0",
+   "icon": "BareMetal",
+   "label": "ODF cluster\nopenshift-storage",
+   "x": 72,
+   "y": 230
+  },
+  {
+   "id": "n1",
+   "icon": "BlockVolume",
+   "label": "CephBlockPool\nmy-custom-pool",
+   "x": 272,
+   "y": 230,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "n2",
+   "icon": "Code",
+   "label": "StorageClass\nmy-custom-sc",
+   "x": 472,
+   "y": 230,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "n3",
+   "icon": "VirtualServer",
+   "label": "Pod or VM\nrequesting a PVC",
+   "x": 672,
+   "y": 230
+  }
+ ],
+ "edges": [
+  {
+   "from": "n0",
+   "to": "n1"
+  },
+  {
+   "from": "n1",
+   "to": "n2"
+  },
+  {
+   "from": "n2",
+   "to": "n3"
+  }
+ ],
+ "frames": [
+  {
+   "id": "cloud",
+   "type": "cloud",
+   "label": "IBM Cloud",
+   "x": 40,
+   "y": 160,
+   "w": 832,
+   "h": 260
+  }
+ ]
+}

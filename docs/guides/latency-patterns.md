@@ -1,10 +1,28 @@
-# Latency Patterns and Storage Tradeoffs
+# Explain storage latency patterns across ROKS backends
+
+See why Ceph RBD, CephFS, erasure coded pools and IBM Cloud File CSI differ in 4k random latency and how that affects the StorageClass you choose.
 
 [Back to Documentation Index](../index.md)
 
 This guide explains the latency patterns observed across storage backends in the ranking benchmarks. It covers why different backends behave the way they do, what the numbers mean for real workloads, and how to use this understanding when choosing a StorageClass.
 
 The patterns described here are based on random 4k I/O (the `random-rw` profile with 4k block size), which is the most latency-sensitive workload and the standard benchmark for storage comparison.
+
+## By the end of this guide you will
+
+- Know the four latency profiles seen in the ranking benchmarks.
+- Know why volumeMode Block and erasure coding change write latency.
+- Know how a latency ranking can mislead.
+
+## Terms used in this guide
+
+- **RBD (RADOS block device)**: the Ceph block storage type that backs the ODF block StorageClasses.
+- **Pool**: a Ceph logical group of data with one protection policy, either replication or erasure coding.
+- **Erasure coding (EC)**: a protection method that splits data into chunks plus parity chunks, so it uses less raw space than replication.
+- **StorageClass**: a Kubernetes object that says which storage backend and settings to use when a volume is requested.
+- **PVC (PersistentVolumeClaim)**: a request for a volume. Kubernetes creates the volume from the StorageClass the claim names.
+- **fio (Flexible I/O Tester)**: the open-source tool that generates the test I/O and reports IOPS, bandwidth and latency.
+- **IOPS**: input/output operations per second, the count of reads and writes a storage system completes each second.
 
 ## The Big Picture
 

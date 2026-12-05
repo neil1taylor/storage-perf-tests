@@ -1,0 +1,90 @@
+{
+ "width": 1500,
+ "height": 750,
+ "title": "Test suite run from pools to reports",
+ "legend": [
+  "Bold: created by each step of this guide",
+  "1  Storage pools (Step 1)",
+  "2  File and block storage discovered (Step 2)",
+  "3  Test VMs run fio (Step 3)",
+  "4  Aggregated CSV (Step 4)",
+  "5  Reports (Step 5)"
+ ],
+ "legend_width": 520,
+ "nodes": [
+  {
+   "id": "n0",
+   "icon": "BlockVolume",
+   "label": "Storage pools\nCeph pools and classes",
+   "x": 72,
+   "y": 285,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "n1",
+   "icon": "FileStorage",
+   "label": "File and block\nstorage discovered",
+   "x": 272,
+   "y": 285,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "n2",
+   "icon": "VirtualServer",
+   "label": "Test VMs\nrunning fio",
+   "x": 472,
+   "y": 285,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "n3",
+   "icon": "ObjectStorage",
+   "label": "Aggregated results\nCSV",
+   "x": 672,
+   "y": 285,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "n4",
+   "icon": "Monitoring",
+   "label": "Reports\nHTML, Markdown, XLSX",
+   "x": 872,
+   "y": 285,
+   "new": true,
+   "callout": 5
+  }
+ ],
+ "edges": [
+  {
+   "from": "n0",
+   "to": "n1"
+  },
+  {
+   "from": "n1",
+   "to": "n2"
+  },
+  {
+   "from": "n2",
+   "to": "n3"
+  },
+  {
+   "from": "n3",
+   "to": "n4"
+  }
+ ],
+ "frames": [
+  {
+   "id": "cloud",
+   "type": "cloud",
+   "label": "IBM Cloud",
+   "x": 40,
+   "y": 215,
+   "w": 1032,
+   "h": 260
+  }
+ ]
+}

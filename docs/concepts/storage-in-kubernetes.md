@@ -1,4 +1,6 @@
-# Storage in Kubernetes
+# Understand PVs, PVCs and StorageClasses in Kubernetes
+
+Learn how Kubernetes provides persistent storage through PersistentVolumes, claims, StorageClasses and CSI, and why this shapes the benchmarks.
 
 [Back to Index](../index.md)
 
@@ -46,7 +48,7 @@ In addition to access modes, PVCs declare a **volumeMode** that determines how t
 | `Filesystem` (default) | The CSI driver provisions storage and the kubelet mounts it as a directory. Pods read and write files on that filesystem. For NFS-backed PVCs, the kubelet mounts the remote NFS share; for block-backed PVCs, the kubelet formats a block device with a filesystem first. |
 | `Block` | The CSI driver provisions a raw block device and the pod gets direct access to it — no filesystem layer. The pod sees a device node (e.g., `/dev/xvda`) rather than a mounted directory. |
 
-**Why this matters for VMs:**
+Why this matters for VMs:
 
 - **Filesystem-mode PVCs:** KubeVirt stores the VM's virtual disk as a raw `disk.img` file inside the mounted directory. QEMU opens this file and presents it to the guest as a virtio block device. Every guest I/O passes through QEMU's file I/O layer and the host's filesystem (or NFS) stack — an indirection known as **file-on-filesystem**. See [How Storage Reaches the VM](openshift-virtualization.md#how-storage-reaches-the-vm).
 - **Block-mode PVCs:** KubeVirt passes the raw block device directly to QEMU. No intermediate file or filesystem layer — guest I/O goes straight to the block device. This is the lower-overhead path and is what ODF (Ceph RBD) and IBM Cloud Block CSI use for VM disks.
@@ -68,7 +70,7 @@ The test suite waits for PVCs to reach the **Bound** state before proceeding (se
 
 ## StorageClasses
 
-A **StorageClass** defines *how* storage should be provisioned. It's the link between a PVC request and the actual storage backend.
+A **StorageClass** defines *how* storage is provisioned. It's the link between a PVC request and the actual storage backend.
 
 Key fields:
 - **provisioner** — Which CSI driver creates the storage (e.g., `openshift-storage.rbd.csi.ceph.com` for ODF)

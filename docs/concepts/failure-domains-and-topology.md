@@ -1,4 +1,6 @@
-# Failure Domains and Topology
+# Understand failure domains and topology in Ceph on ROKS
+
+Learn how Ceph uses failure domains and the CRUSH hierarchy to place copies, how ROKS assigns nodes to racks, and how this affects pool settings.
 
 [Back to Index](../index.md)
 
@@ -8,7 +10,7 @@ This page explains failure domains — the core concept that determines how Ceph
 
 A **failure domain** is a group of components that can fail together. When a power supply dies, it takes down one server. When a rack loses its top-of-rack switch, every server in that rack goes offline. When an availability zone floods, every rack in that zone is lost.
 
-Distributed storage systems like Ceph use failure domains to decide where to place copies of data. The rule is simple: **no two copies of the same data should share a failure domain**. If one domain fails, at least one copy survives elsewhere.
+Distributed storage systems like Ceph use failure domains to decide where to place copies of data. The rule is simple: **no two copies of the same data share a failure domain**. If one domain fails, at least one copy survives elsewhere.
 
 ### Failure Domain Levels
 
@@ -162,7 +164,7 @@ With `failureDomain: host`, each replica or EC chunk is placed on a different ho
 - Each of the 3 hosts is in a separate rack (ROKS round-robin assignment)
 - `host` and `rack` are equivalent on a 3-node cluster (one host per rack)
 - You get the maximum pool variety (rep2, rep3, ec-2-1) without needing more nodes
-- The OOB pools use `host`, so custom pools should match
+- The OOB pools use `host`, so custom pools match
 
 ### `rack` — Per-Rack Failure Domain
 
@@ -176,7 +178,7 @@ With `failureDomain: rack`, each replica or EC chunk is placed in a different ra
 - ec-2-2 needs 4 racks — **not possible**
 - ec-4-2 needs 6 racks — **not possible**
 
-**When to consider `rack`:** On a 6+ node cluster (2+ nodes per rack), you might want `rack`-level failure domain for production workloads that must survive a full rack outage. The tradeoff is that you're limited to 3 failure domains, which restricts your pool options.
+**When to consider `rack`:** On a 6+ node cluster (2+ nodes per rack), a `rack`-level failure domain lets production workloads survive a full rack outage. The tradeoff is that you're limited to 3 failure domains, which restricts your pool options.
 
 **Why this project doesn't use it:** On a 3-node cluster, `rack` and `host` are functionally identical (one host per rack). Using `rack` would limit pool options on larger clusters without providing additional benefit in the benchmarking context.
 
@@ -186,7 +188,7 @@ With `failureDomain: zone`, each replica or EC chunk is placed in a different av
 
 **Protection:** Survives an entire AZ outage (datacenter failure). The strongest possible protection.
 
-**Constraints:**
+Constraints:
 - Multi-AZ ROKS clusters typically have 3 zones
 - Cross-zone writes have higher latency (network round-trip between datacenters)
 - Only 3 failure domains, limiting pool options to those needing ≤3 domains
@@ -250,7 +252,7 @@ This is the ideal topology:
 - PG distribution is perfectly balanced across racks
 - Every OSD carries an equal share of primary PGs
 
-**CRUSH tree:**
+CRUSH tree:
 
 ```
 root default (24 OSDs, 69.97 TiB)
@@ -272,7 +274,7 @@ rack1: [worker-2, worker-5]  ← 16 OSDs
 rack2: [worker-3, worker-6]  ← 16 OSDs
 ```
 
-**CRUSH tree:**
+CRUSH tree:
 
 ```
 root default (48 OSDs, 139.94 TiB)
@@ -301,7 +303,7 @@ rack1: [worker-2]            ←  8 OSDs  (1 node)
 rack2: [worker-3]            ←  8 OSDs  (1 node)
 ```
 
-**CRUSH tree:**
+CRUSH tree:
 
 ```
 root default (32 OSDs, 93.29 TiB)
@@ -316,12 +318,12 @@ root default (32 OSDs, 93.29 TiB)
 
 This imbalance affects CRUSH placement:
 
-**With `failureDomain: host` (what this project uses):**
+With `failureDomain: host` (what this project uses):
 - PGs are distributed across 4 hosts. CRUSH still ensures each replica lands on a different host.
 - rack0 has 2 hosts, so it handles more PG primaries than the other racks. However, within rack0 the load is split across 2 hosts with 8 OSDs each, so no single host is overloaded.
 - Performance impact is minimal — the extra capacity in rack0 simply absorbs more PGs proportionally.
 
-**With `failureDomain: rack`:**
+With `failureDomain: rack`:
 - PGs are distributed across 3 racks. CRUSH tries to distribute evenly, but rack0 has double the weight.
 - For a rep3 pool, each PG needs one replica per rack. rack0 handles the same number of primary PGs as rack1 or rack2, but has twice the OSD capacity to serve them — the extra OSDs in rack0 sit partially idle.
 - This is a capacity imbalance, not a performance disaster, but it means you're paying for OSDs that aren't fully utilized.
@@ -414,7 +416,7 @@ oc get cephblockpool ocs-storagecluster-cephblockpool -n openshift-storage \
   -o jsonpath='{.spec.failureDomain}'
 ```
 
-Custom pools should generally match the OOB pool's failure domain to ensure consistent behaviour.
+Custom pools generally match the OOB pool's failure domain to ensure consistent behaviour.
 
 ## How Failure Domains Affect Pool Configuration
 
@@ -442,7 +444,7 @@ Is this a multi-AZ cluster?
 
 For this project's benchmarking context, `failureDomain: host` is the correct choice:
 
-1. **Matches the OOB pool** — The default ROKS pool uses `failureDomain: host`. Custom pools should match for apples-to-apples comparison.
+1. **Matches the OOB pool** — The default ROKS pool uses `failureDomain: host`. Custom pools match so that comparisons are like for like.
 
 2. **Maximum pool variety** — With 6 hosts and `failureDomain: host`, all pool types work (rep2, rep3, ec-2-1, ec-2-2, ec-4-2). Switching to `rack` would limit to pools needing ≤3 domains.
 
@@ -542,11 +544,11 @@ The most important diagnostic command — shows the full hierarchy of racks, hos
 oc exec -n openshift-storage ${TOOLS_POD} -- ceph osd tree
 ```
 
-**What to look for:**
-- Each host should be under a `rack` bucket (not directly under `root`)
-- All OSDs should show `up` status
-- OSD weights should be consistent within each host (same disk sizes)
-- Rack weights should be roughly equal (balanced topology)
+What to look for:
+- Each host is under a `rack` bucket (not directly under `root`)
+- All OSDs show `up` status
+- OSD weights are consistent within each host (same disk sizes)
+- Rack weights are roughly equal (balanced topology)
 
 ### Check a Pool's CRUSH Rule
 
@@ -579,10 +581,10 @@ oc exec -n openshift-storage ${TOOLS_POD} -- \
   jq '[.pg_stats[].acting_primary] | group_by(.) | map({osd: .[0], count: length}) | sort_by(.osd)'
 ```
 
-**What to look for:**
-- PG primaries should be roughly evenly distributed across OSDs
-- No single OSD should have a disproportionate number of primaries
-- With `failureDomain: host`, the acting set for each PG should span different hosts
+What to look for:
+- PG primaries are roughly evenly distributed across OSDs
+- No single OSD has a disproportionate number of primaries
+- With `failureDomain: host`, the acting set for each PG spans different hosts
 
 ### Count OSD Hosts
 
@@ -613,7 +615,7 @@ oc get nodes -l node-role.kubernetes.io/worker= \
   -o custom-columns='NAME:.metadata.name,RACK:.metadata.labels.topology\.kubernetes\.io/rack'
 ```
 
-**Expected output on a 3-node cluster:**
+Expected output on a 3-node cluster:
 
 ```
 NAME        RACK
@@ -630,7 +632,7 @@ worker-3    rack2
 
 **Likely cause:** Not enough failure domains. For example, ec-2-2 needs 4 hosts but you have 3.
 
-**Diagnosis:**
+Diagnosis:
 
 ```bash
 # Check the pool status
@@ -653,7 +655,7 @@ echo "ec-2-2 needs: 4 hosts"
 
 **Likely cause:** Rack imbalance (e.g., 4 nodes with 2-1-1 rack distribution) or stale CRUSH rules.
 
-**Diagnosis:**
+Diagnosis:
 
 ```bash
 # PG primaries per OSD
@@ -669,7 +671,7 @@ oc exec -n openshift-storage ${TOOLS_POD} -- ceph osd crush tree
 
 **Symptom:** Two pools with the same `failureDomain: host` show different performance, even though they use the same disks.
 
-**Likely causes:**
+Likely causes:
 1. **PG count difference** — Check `ceph osd pool autoscale-status`. A pool with 1 PG vs 256 PGs will show ~6x worse performance. See [CephBlockPool Setup — Understanding PG Autoscaling](../guides/ceph-pool-setup.md#understanding-pg-autoscaling).
 2. **StorageClass imageFeatures** — Missing `exclusive-lock` can cause up to 7x worse write IOPS. Check the StorageClass parameters.
 3. **Different CRUSH rules** — Custom pools may use a different CRUSH rule than the OOB pool. Verify with `ceph osd pool get <pool> crush_rule`.
