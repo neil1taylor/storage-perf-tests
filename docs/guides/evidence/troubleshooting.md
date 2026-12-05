@@ -9,3 +9,5 @@
 Not met: `check.py --type troubleshooting` reports that the title is a question (fixed: the title is now a question) but also that the page lacks the three sections "What's happening", "Why it's happening" and "How to fix it". The page is an index of many failures with Symptom, Check, Cause and Fix per entry, not one troubleshooting topic. Splitting it into one page per failure is the way to meet the type; that was not done.
 
 Gaps: the fixes were not re-run in this pass.
+
+Update: the page is now an index. Each failure has its own page, `troubleshooting-<name>.md`, with its own evidence file. The fixes were still not re-run.

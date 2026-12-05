@@ -1,0 +1,101 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Why does the suite stop with an oc not authenticated error?",
+ "legend": [
+  "Bold: the stage where this failure shows up",
+  "Grey: the other stages of a test run",
+  "1  Startup"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "s1",
+   "icon": "User",
+   "label": "Startup\nlogin and context",
+   "x": 72,
+   "y": 300,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "s2",
+   "icon": "ODFCluster",
+   "label": "Storage pools\nCephBlockPool, SC",
+   "x": 237,
+   "y": 300
+  },
+  {
+   "id": "s3",
+   "icon": "BlockVolume",
+   "label": "PVCs\nbinding",
+   "x": 402,
+   "y": 300
+  },
+  {
+   "id": "s4",
+   "icon": "KubeVirtVM",
+   "label": "VM boot\nvirt-launcher",
+   "x": 567,
+   "y": 300
+  },
+  {
+   "id": "s5",
+   "icon": "Key",
+   "label": "SSH\nto the VM",
+   "x": 732,
+   "y": 300
+  },
+  {
+   "id": "s6",
+   "icon": "Code",
+   "label": "fio service\nand timeouts",
+   "x": 897,
+   "y": 300
+  },
+  {
+   "id": "s7",
+   "icon": "FileStorage",
+   "label": "Report\ngeneration",
+   "x": 1062,
+   "y": 300
+  }
+ ],
+ "edges": [
+  {
+   "from": "s1",
+   "to": "s2"
+  },
+  {
+   "from": "s2",
+   "to": "s3"
+  },
+  {
+   "from": "s3",
+   "to": "s4"
+  },
+  {
+   "from": "s4",
+   "to": "s5"
+  },
+  {
+   "from": "s5",
+   "to": "s6"
+  },
+  {
+   "from": "s6",
+   "to": "s7"
+  }
+ ],
+ "frames": [
+  {
+   "id": "fr",
+   "type": "cloud",
+   "label": "Stages of a test run, left to right",
+   "x": 40,
+   "y": 230,
+   "w": 1162,
+   "h": 200
+  }
+ ]
+}

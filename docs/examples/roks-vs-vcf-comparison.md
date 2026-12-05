@@ -145,7 +145,7 @@ At the 5 ms SLA, vSAN `raid5-ftt1` carries one more VM than the ROKS `rep2` pool
 Three limits apply to these figures:
 
 - The 500 IOPS per VM cap is lower than the per-VM IOPS ceiling of ODF on this hardware. At higher offered loads the aggregate IOPS advantage of many parallel OSDs changes the result. The ranking tables show the uncapped single-VM peaks.
-- The ROKS ceilings here (16 and 20 VMs) are lower than the ceilings in [Compare ODF replication, resource profile and scale](odf-replication-scale-comparison.md) (32 and 40 VMs). The two runs used the same fio profile and SLA. Whether the ODF resource profile matched between them is not recorded, so the two sets are not directly comparable.
+- The ROKS ceilings here (16 and 20 VMs) are lower than the ceilings in [Compare ODF replication, resource profile and scale](odf-replication-scale-comparison.md) (32 and 40 VMs). Both sets come from the same cluster: three `bx2d.metal.96x384` workers with 24 NVMe OSDs, the `mixed-70-30-rated` profile at 500 IOPS per VM and a 5 ms write p99 SLA. The 32 and 40 VM ceilings are at the `balanced` ODF resource profile. The ODF resource profile of the 16 and 20 VM runs is not recorded, and the OSDs had been restarted since the earlier runs. The two sets came from different runs and are not comparable.
 - vSAN `raid5-ftt1` stays at 2 to 4 ms write p99 from 1 to 21 VMs and then rises to 37 ms at 26 VMs and 200 ms at 32 VMs. ROKS `rep2` shows the same shape with a narrower passing band.
 
 An interactive chart with the per-step tables is in [scale-test-roks-vs-vcf-raid5-ftt1.html](scale-test-roks-vs-vcf-raid5-ftt1.html). The VMware input files are described in [vSAN reference data](vsan-reference/README.md).

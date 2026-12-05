@@ -53,7 +53,7 @@ The workload is `mixed-70-30-rated.fio`.
 | ODF `rep3-virt` at 100 IOPS per VM | 64 | 12,672 | 3.00 ms | Same pool with 5 times lighter load, 2 times the VM density |
 | IBM Cloud File CSI (3000 IOPS profile) | 96 or more | 47,904 or more | 0.63 ms | NFS, no storage ceiling reached, stopped by provisioning quota |
 
-A later run of `rep2` at 500 IOPS per VM with the same SLA reached 20 VMs. The OSD resource profile of that run is not recorded, so the two `rep2` results are not directly comparable. [Compare ROKS and VMware VCF storage performance for VMs](roks-vs-vcf-comparison.md) uses the later run.
+A later run of `rep2` at 500 IOPS per VM with the same SLA on the same cluster reached 20 VMs, and a later `rep3-virt` run reached 16 VMs. The OSD resource profile of those runs is not recorded, and the OSDs had been restarted since the earlier runs, so they are not comparable with the `balanced` results in this table. [Compare ROKS and VMware VCF storage performance for VMs](roks-vs-vcf-comparison.md) uses the later run.
 
 What the ODF rows show:
 
