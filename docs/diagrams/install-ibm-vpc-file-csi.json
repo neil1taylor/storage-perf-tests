@@ -1,0 +1,115 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Install the VPC file CSI driver",
+ "legend": [
+  "Bold: set up in this guide",
+  "1  Labelled nodes",
+  "2  Kustomize overlay",
+  "3  SCC",
+  "4  Image pull secret",
+  "5  Controller and node pods",
+  "6  StorageClasses"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "n",
+   "icon": "Group",
+   "label": "Labelled nodes\nwith providerID",
+   "x": 72,
+   "y": 300,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "k",
+   "icon": "Code",
+   "label": "Kustomize overlay\nconfig and secrets",
+   "x": 237,
+   "y": 300,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "c",
+   "icon": "SecurityGroup",
+   "label": "SCC for the\nnode DaemonSet",
+   "x": 402,
+   "y": 300,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "p",
+   "icon": "Key",
+   "label": "Image pull secret\nicr-io-secret",
+   "x": 567,
+   "y": 300,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "d",
+   "icon": "Microservices",
+   "label": "Controller and\nnode pods",
+   "x": 732,
+   "y": 300,
+   "new": true,
+   "callout": 5
+  },
+  {
+   "id": "s",
+   "icon": "FileStorage",
+   "label": "StorageClasses\nibmc-vpc-file-*",
+   "x": 897,
+   "y": 300,
+   "new": true,
+   "callout": 6
+  },
+  {
+   "id": "f",
+   "icon": "FileStorage",
+   "label": "VPC file share\nper PVC",
+   "x": 1062,
+   "y": 300
+  }
+ ],
+ "edges": [
+  {
+   "from": "n",
+   "to": "k"
+  },
+  {
+   "from": "k",
+   "to": "c"
+  },
+  {
+   "from": "c",
+   "to": "p"
+  },
+  {
+   "from": "p",
+   "to": "d"
+  },
+  {
+   "from": "d",
+   "to": "s"
+  },
+  {
+   "from": "s",
+   "to": "f"
+  }
+ ],
+ "frames": [
+  {
+   "id": "fr",
+   "type": "cloud",
+   "label": "Self-managed OpenShift cluster on IBM Cloud VPC",
+   "x": 40,
+   "y": 230,
+   "w": 1162,
+   "h": 200
+  }
+ ]
+}

@@ -1,173 +1,138 @@
-# ODF/Ceph Tuning Follow-Up — 2×2 Factorial on VM-Template + Ceph-Side Knobs
+# Test iothreads and Ceph settings on ODF rep3-virt
 
-**Date:** 2026-06-06
-**Cluster:** `ocp-virt-420-v2-cluster` (IBM Cloud ROKS, eu-de)
-**ODF version:** `4.20.7-rhodf` (Ceph Reef 18.x)
-**Hardware:** 3 × `bx2d.metal.96x384` (96 vCPU, 384 GiB, NVMe-backed), 24 OSDs
-**Storage tier:** `rep3-virt` (3-way replicated RBD, virtualization-optimised StorageClass)
-**Workload:** `mixed-70-30-rated.fio` — 70 % random read, 30 % random write, 4 KiB, uncapped, 32 VMs × QD=32
-**Method:** `tune-sweep` mode in [`storage_perf_tests`](../../README.md) suite
+VM IOThreads cut write p99 by 25 percent and read p99 by 53 percent. A Ceph-side bundle cut read p99 by 29 percent. Both together made every metric worse.
 
-**Related docs:**
-- [Candidate tuning list](odf-ceph-tuning-candidates-2026-06-04.md) — the prior-run analysis that identified these knobs
-- [2026-06-04 OSD-resource tuning writeup](odf-osd-resource-tuning-2026-06-04.md) — foundational experiment this builds on
-- [Design spec](../superpowers/specs/2026-06-03-odf-tune-sweep-design.md) — 09-run-tune-sweep.sh architecture
+![Two tuning factors tested together and apart. The VM template factor sets IOThreads on 32 test VMs. The Ceph-side factor sets mClock, a BlueStore throttle and a memory target on 24 OSDs. Both write to the rep3-virt pool.](images/odf-ceph-tuning-followup.drawio.svg)
 
----
+[Download the editable diagram](images/odf-ceph-tuning-followup.drawio.svg). Grey labels are the VMs, OSDs and pool measured in every cell. Bold labels are the two factors crossed in the test.
 
-## TL;DR
+1. VM template factor: `ioThreadsPolicy=auto` and `blockMultiQueue=true`, on in cells C and D.
+2. Ceph-side factor: `mclock_profile=high_client_ops`, 256 KiB BlueStore throttles and a 20 GB (about 18.6 GiB) `osd_memory_target`, on in cells B and D.
 
-This experiment crossed two independent tuning axes — KubeVirt `ioThreadsPolicy=auto` + `blockMultiQueue=true` on the VM template, and a Ceph-side bundle of `mclock_profile=high_client_ops` + 256 KiB BlueStore throttles + 20 GB (~18.6 GiB) `osd_memory_target` — in a 2×2 factorial design, both stacked on the `big-osd` resource floor established on 2026-06-04.
+[Back to Documentation Index](../index.md)
 
-The bottom line: **iothreads alone is a strong tail-latency win** — write p99 fell 25 %, read p99 fell 53 %, with a 2 % IOPS uptick. That change is merged. **The Ceph-side bundle alone gives a modest read-tail reduction** (29 %, close to the 30 % threshold) at a small IOPS cost (−3.8 %), with an important attribution caveat explained in §6. **The combined stack is a material regression across all three metrics**: IOPS −8.5 %, write p99 +67 %, read p99 +103 %. The interaction between the two knob sets is strongly negative — combining them produces worse outcomes than either alone, not additive improvement. The Ceph-side config is retained as an opt-in but is not being made default, and the combined stack is explicitly not recommended at this density.
+The test ran on a ROKS cluster in eu-de with ODF `4.20.7-rhodf` (Ceph Reef 18.x), 3 workers of type `bx2d.metal.96x384` (96 vCPU, 384 GiB, NVMe) and 24 OSDs. The pool was `rep3-virt`. The workload was `mixed-70-30-rated.fio` (70 percent random read, 30 percent random write, 4 KiB), uncapped, with 32 VMs at queue depth 32. It used the `tune-sweep` mode of the suite. [Choose ODF and Ceph tuning changes to cut write latency](odf-ceph-tuning-candidates-2026-06-04.md) explains why these knobs were chosen. [Tune ODF OSD resources on ROKS](odf-osd-resource-tuning-2026-06-04.md) explains the `big-osd` base.
 
----
+## Terms used in this page
 
-## Plain English Summary
+- **IOThread**: a QEMU thread that handles disk I/O for a VM. `ioThreadsPolicy=auto` gives one IOThread per vCPU.
+- **blockMultiQueue**: a KubeVirt setting that gives the guest block device one virtio-blk queue per CPU core.
+- **mClock**: the Ceph scheduler that shares OSD capacity between client I/O and background work. The profile `high_client_ops` favours client I/O.
+- **BlueStore throttle**: the limit on bytes in flight inside an OSD's BlueStore layer. `bluestore_throttle_bytes` and `bluestore_throttle_deferred_bytes` set it.
+- **`osd_memory_target`**: the memory an OSD aims to use for its caches.
+- **`big-osd`**: the OSD size of 6 vCPU and 24 GiB used as the base in this test.
+- **2 x 2 factorial design**: a test that crosses two on-off factors, so it measures each factor alone and both together.
+- **p99 latency**: the latency that 99 percent of operations beat.
+- **QD (queue depth)**: the number of I/O requests kept in flight.
+- **Interaction term**: the amount by which the combined effect differs from the sum of the single effects.
 
-If you don't speak Ceph and just want to know what to do:
+## Summary
 
-- **Already done for you:** A small VM-template setting was turned on permanently — it lets each VM dispatch disk I/O on its own background thread instead of queuing everything through one. Throughput is unchanged, but worst-case write latency improved 25 % and worst-case read latency improved 53 %. Free win.
-- **Optional, off by default:** A Ceph-side tuning bundle is available via `./09-run-tune-sweep.sh --configs big-osd+mclock`. It improves worst-case read latency (~29 %) but costs about 4 % of throughput. Use it when slow reads are the specific complaint; leave it off otherwise.
-- **Don't combine them.** Stacking the two changes makes everything worse: throughput drops 8.5 %, write tail latency more than doubles, read tail latency more than doubles. The two knobs fight each other — one tries to feed I/O to Ceph faster, the other deliberately narrows the Ceph-side queue. More inflow + narrower queue = stuck I/O.
+- **VM IOThreads alone is a clear tail-latency win.** Write p99 fell 25 percent and read p99 fell 53 percent, with a 2 percent IOPS gain. The VM template now sets both fields.
+- **The Ceph-side bundle alone gives a modest read-tail gain.** Read p99 fell 29 percent and IOPS fell 3.8 percent. The three Ceph changes are bundled, so the gain cannot be assigned to one of them.
+- **The combined stack is a regression on all three metrics.** IOPS fell 8.5 percent, write p99 rose 67 percent and read p99 rose 103 percent.
 
----
+In plain terms:
 
-## Cluster Baseline and Phase 0 Finding
+- VM IOThreads let each VM dispatch disk I/O on its own background threads instead of one queue. Throughput is unchanged and worst-case latency improves.
+- The Ceph-side bundle is available as `./09-run-tune-sweep.sh --configs big-osd+mclock` and is off by default. It improves worst-case read latency by about 29 percent and costs about 4 percent of throughput.
+- The two together make everything worse. One change feeds I/O to Ceph faster and the other narrows the Ceph-side queue.
 
-Cluster was verified clean before Sweep A: all 24 OSD pods at `2 CPU / 5Gi` (balanced profile defaults), `HEALTH_OK`, and no leftover patches from the 2026-06-04 sweeps.
+## Cluster baseline
 
-Phase 0 uncovered a meaningful anomaly: `osd_memory_target` was at the Reef default of **4 GiB** (`4294967296` bytes). On 384 GiB hosts, Reef's cgroup-ratio mechanism should dynamically target approximately ¼ of the OSD cgroup's available RAM — but that mechanism is not activating on these ROKS workers. The result is that prior `big-osd` data (the 2026-06-04 run) was collected with OSD memory effectively at the balanced-profile default (5 GiB), not the intended 24 GiB ceiling that the `osd_mem=24Gi` resource request enforced. The request provides headroom; the Ceph memory allocator still respects its own target.
+All 24 OSD pods ran at `2 CPU / 5Gi` (balanced profile defaults) with `HEALTH_OK` and no leftover patches before the first sweep. `osd_memory_target` was at the Reef default of 4 GiB (`4294967296` bytes). On 384 GiB hosts the Reef cgroup-ratio mechanism would set a higher target, but it does not apply on these ROKS workers. The earlier `big-osd` data therefore ran with an effective 4 GiB target, not the 24 GiB that the resource request allows.
 
-To correct this, `TUNE_CONFIGS[big-osd+mclock]` was updated before Sweep A to add `cephconfig_osd_memory_target=20000000000` (20 GB, ~18.6 GiB — within the 24 GiB resource ceiling, leaving ~5.4 GiB for non-heap overhead). This change is bundled into the Ceph-side treatment (cells B and D) and is not independently isolated. The attribution caveat is discussed in §6 and §9.
+The `big-osd+mclock` config sets `cephconfig_osd_memory_target=20000000000` (20 GB, about 18.6 GiB, inside the 24 GiB ceiling). This change sits in the Ceph-side treatment (cells B and D) and is not isolated. Cell A differs from the earlier `big-osd` baseline by +3.5 percent, which is inside the ±5 percent sanity band.
 
-The baseline drift check (cell A vs the 2026-06-04 big-osd baseline) came in at +3.5 %, well within the ±5 % sanity band, confirming measurement consistency across sweeps.
+## Method
 
----
-
-## Methodology
-
-### Experimental design
-
-A 2×2 full factorial crossing two binary factors:
+The test crosses two on-off factors:
 
 | Factor | Level 0 | Level 1 |
 |---|---|---|
-| **VM template** | Baseline (`ioThreadsPolicy` absent, `blockMultiQueue` false) | iothreads (`ioThreadsPolicy=auto`, `blockMultiQueue=true`) |
-| **Ceph-side** | big-osd only | big-osd + `mclock_profile=high_client_ops` + 256 KiB BlueStore throttles + 20 GB (~18.6 GiB) `osd_memory_target` |
-
-This yields four cells:
+| VM template | Baseline (`ioThreadsPolicy` absent, `blockMultiQueue` false) | IOThreads (`ioThreadsPolicy=auto`, `blockMultiQueue=true`) |
+| Ceph-side | `big-osd` only | `big-osd` plus `mclock_profile=high_client_ops`, 256 KiB BlueStore throttles and a 20 GB `osd_memory_target` |
 
 | | big-osd | big-osd+mclock+memtarget |
 |---|---|---|
-| **VM base** | **(A)** | **(B)** |
-| **VM iothreads** | **(C)** | **(D)** |
+| **VM baseline** | **A** | **B** |
+| **VM IOThreads** | **C** | **D** |
 
-Both factors were built on the `big-osd` resource floor (6 vCPU / 24 GiB per OSD) established in the 2026-06-04 experiment. There is no `default`-profile leg here — the goal was to evaluate incremental knobs above the already-confirmed big-osd base, not re-measure the default/big-osd split.
+Both factors sit on the `big-osd` base (6 vCPU and 24 GiB per OSD). The test has no `default` profile leg.
 
-### Execution
-
-Two sweep runs, each covering two Ceph configs:
-
-| Sweep | VM template | Configs covered | Cells |
-|---|---|---|---|
-| **Sweep A** (`tune-20260606-075823`) | Baseline (pre-iothreads commit) | big-osd, big-osd+mclock | A, B |
-| **Sweep B** (`tune-20260606-082906`) | iothreads (post-commit) | big-osd, big-osd+mclock | C, D |
-
-Per sweep: 32 small VMs (2 vCPU / 4 GiB, 150 GiB RBD data disk on rep3-virt), `mixed-70-30-rated.fio`, QD=32, uncapped, 60 s runtime + 30 s ramp. Each Ceph config triggers: apply → wait for all 24 OSD pods to converge → workload → collect → next config → restore.
-
----
+Two sweeps covered two Ceph configs each. Sweep A used the baseline VM template and measured cells A and B. Sweep B used the IOThreads VM template and measured cells C and D. Each sweep used 32 small VMs (2 vCPU, 4 GiB, 150 GiB RBD data disk on `rep3-virt`), `mixed-70-30-rated.fio`, QD 32, uncapped, 60 s runtime and 30 s ramp. For each Ceph config the orchestrator applies the config, waits for all 24 OSD pods to converge, runs the workload, collects results and restores the cluster.
 
 ## Results
 
-### 4-cell matrix (32 VMs × QD=32, uncapped, rep3-virt)
+### Four-cell matrix (32 VMs, QD 32, uncapped, rep3-virt)
 
 | Cell | VM template | Ceph config | Total IOPS | Bandwidth (MB/s) | Write p99 (ms) | Read p99 (ms) |
 |---|---|---|---|---|---|---|
-| **A** | Baseline | big-osd | 355 169 | 1 387.4 | 50.594 | 39.059 |
-| **B** | Baseline | big-osd+mclock+memtarget | 341 554 | 1 334.2 (−3.8 %) | 52.691 | 27.656 |
-| **C** | iothreads | big-osd | 362 303 | 1 415.2 (+2.0 %) | 38.011 | 18.481 |
-| **D** | iothreads | big-osd+mclock+memtarget | 324 995 | 1 269.5 (−8.5 %) | 84.410 | 79.167 |
+| A | Baseline | big-osd | 355,169 | 1,387.4 | 50.594 | 39.059 |
+| B | Baseline | big-osd+mclock+memtarget | 341,554 | 1,334.2 (-3.8 %) | 52.691 | 27.656 |
+| C | IOThreads | big-osd | 362,303 | 1,415.2 (+2.0 %) | 38.011 | 18.481 |
+| D | IOThreads | big-osd+mclock+memtarget | 324,995 | 1,269.5 (-8.5 %) | 84.410 | 79.167 |
 
-Reference: 2026-06-04 big-osd baseline = 343 107 IOPS, write p99 = 52.691 ms, read p99 = 30.015 ms.
+The earlier `big-osd` baseline was 343,107 IOPS, write p99 52.691 ms and read p99 30.015 ms.
 
-### Per-knob deltas (all vs cell A)
+### Change against cell A
 
-| Comparison | Description | IOPS delta | Write p99 delta | Read p99 delta |
+| Comparison | Description | IOPS change | Write p99 change | Read p99 change |
 |---|---|---|---|---|
-| **C vs A** | iothreads alone | +7 134 (+2.0 %) | −12.583 ms (−24.9 %) | −20.578 ms (−52.7 %) |
-| **B vs A** | Ceph-side alone | −13 615 (−3.8 %) | +2.097 ms (+4.1 %) | −11.403 ms (−29.2 %) |
-| **D vs A** | Combined stack | −30 174 (−8.5 %) | +33.816 ms (+66.8 %) | +40.108 ms (+102.7 %) |
+| C against A | IOThreads alone | +7,134 (+2.0 %) | -12.583 ms (-24.9 %) | -20.578 ms (-52.7 %) |
+| B against A | Ceph-side alone | -13,615 (-3.8 %) | +2.097 ms (+4.1 %) | -11.403 ms (-29.2 %) |
+| D against A | Combined stack | -30,174 (-8.5 %) | +33.816 ms (+66.8 %) | +40.108 ms (+102.7 %) |
 
-### Interaction term (D − C − B + A)
+### Interaction term (D - C - B + A)
 
-The interaction quantifies how much the combined stack deviates from the sum of the individual effects. A value of zero means the knobs are independent; positive means they interfere.
+A value of zero means the factors act independently. A negative IOPS value and a positive latency value mean the factors interfere.
 
-| Metric | Additive prediction (C+B−A) | Observed D | Interaction term |
+| Metric | Additive prediction (C + B - A) | Observed D | Interaction term |
 |---|---|---|---|
-| Total IOPS | 348 688 | 324 995 | **−23 693** (knobs fight each other) |
-| Write p99 (ms) | 40.108 | 84.410 | **+44.302** (anti-additive) |
-| Read p99 (ms) | 7.078 | 79.167 | **+72.089** (anti-additive) |
+| Total IOPS | 348,688 | 324,995 | -23,693 |
+| Write p99 (ms) | 40.108 | 84.410 | +44.302 |
+| Read p99 (ms) | 7.078 | 79.167 | +72.089 |
 
-The interaction is uniformly negative. The combined stack does not combine the benefits — it produces a net regression on every metric.
+The interaction is worse than additive on every metric. The combined stack does not add the benefits.
 
----
+## What the results show
 
-## Observations
+### IOThreads alone (C against A)
 
-### iothreads alone (C vs A): the clear win
+On a 2-vCPU VM, `ioThreadsPolicy=auto` allocates one IOThread per vCPU. With `blockMultiQueue=true`, QEMU maps one virtio-blk queue per CPU core to the guest block device. I/O no longer passes through one QEMU event-loop thread. At 32 VMs and QD 32 this reduces the latency added in the guest-to-host path. The IOPS gain is small (+2 percent) because the cluster was already the bottleneck. Write p99 fell 25 percent and read p99 fell 53 percent. Both pass the 20 percent and 30 percent significance thresholds of the candidate evaluation. Reads improve more than writes. Reads depend on the full round trip (guest, host, OSD, return). Writes complete after replication, so their higher latency dilutes the QEMU share.
 
-`ioThreadsPolicy=auto` on a 2-vCPU VM allocates one I/O thread per vCPU (2 total). Each I/O thread owns a virtio-blk queue; with `blockMultiQueue=true`, the QEMU device maps N queues on the guest block device, one per CPU core. The effect is that I/O is no longer serialised through a single QEMU event-loop thread — each vCPU can issue in parallel into its own virtio-blk queue.
+### Ceph-side bundle alone (B against A)
 
-At 32 VMs × QD=32, this reduces the latency added in the guest-to-host I/O path. The IOPS uptick (+2 %) is small because the cluster was already the bottleneck, not the QEMU path; the tail-latency improvements are where the benefit concentrates. Write p99 fell 25 % and read p99 fell 53 % — both substantially above the 20 % and 30 % significance thresholds used in the candidate evaluation. The asymmetry (reads improve more than writes) is consistent with iothreads reducing QEMU serialisation latency: reads are latency-bound by the full round trip (guest issue → host deliver → OSD → return), while writes get completion after replication so they already have higher inherent latency that dilutes the QEMU contribution.
+`mclock_profile=high_client_ops` de-prioritises scrubs, recovery and snapshot trimming in favour of client I/O. The 256 KiB BlueStore throttle limits the write payload queued in each OSD's BlueStore layer, from the Reef default of about 128 MiB to 256 KiB. Read p99 fell 29 percent (39.059 ms to 27.656 ms). Write p99 rose 4 percent (50.594 ms to 52.691 ms), which is inside the ±5 percent noise band.
 
-### Ceph-side alone (B vs A): a modest read-tail improvement with caveats
+Cells A and C use a 4 GiB memory target. Cells B and D include the 20 GB memory target together with mClock and the throttle. The read p99 gain in B could come partly from the larger OSD cache. Separating the three Ceph-side changes needs a further sweep.
 
-`mclock_profile=high_client_ops` de-prioritises background work (scrubs, recovery, snap-trim) and biases QoS scheduling toward client I/O. The 256 KiB BlueStore throttle (`bluestore_throttle_bytes` and `bluestore_throttle_deferred_bytes`) tightens the maximum in-flight write payload queued inside each OSD's BlueStore layer — from the Reef default (~128 MiB) to 256 KiB — limiting how far a burst can run ahead of the journal commit.
+### Combined stack (D against A)
 
-The read p99 fell 29 % (cell B vs A: 39.059 → 27.656 ms). Read latency on a write-biased tightened-throttle config can improve because the OSD's BlueStore reader is no longer competing for the same byte budget with deep write queues. The write p99 rose 4 % (50.594 → 52.691 ms) — this is indistinguishable from noise at the ±5 % band.
+Cell D is worse than either factor alone on every metric. IOThreads raise the concurrency that reaches each OSD. With the baseline template each VM's 32 in-flight operations queue behind one QEMU thread and arrive in bursts. With two IOThreads the same operations arrive more evenly and more concurrently. Across 32 VMs each OSD sees a higher sustained arrival rate.
 
-**Attribution caveat:** the `osd_memory_target=20 GB (~18.6 GiB)` lift is bundled into the B/D treatment. The 2026-06-04 big-osd run had an effective 4 GiB memory target (Ceph default, cgroup-ratio inactive). Cell A (Sweep A big-osd) also had a 4 GiB target — the Phase 0 edit applied only to `big-osd+mclock`. So cells A and C are clean: big-osd at 4 GiB target. Cells B and D include the 20 GB (~18.6 GiB) lift alongside mclock and BlueStore throttle. The read p99 improvement in B could partially reflect the memory target — a larger OSD cache reduces read amplification — not mclock or the throttle alone. Separating the three Ceph-side changes would require an additional sweep.
+At `bluestore_throttle_bytes=262144` the BlueStore buffer holds about 64 operations of 4 KiB before it throttles the next write. With the default throttle of about 128 MiB the same bursts fit in the buffer. With 256 KiB the bursts hit back-pressure and queue in the OSD message queue. That raises write queueing latency, which spreads to reads because the OSD thread pool spends more time on queued writes. The `high_client_ops` profile does not help because client I/O is already the dominant traffic class at 32 uncapped VMs. This explanation is the mechanism consistent with the data. The test did not isolate it.
 
-### Combined stack (D vs A): the interesting regression
+## Outcome by knob set
 
-Cell D combines cells B and C: iothreads on the VM plus mclock + 256 KiB throttle + 20 GB (~18.6 GiB) memory on the Ceph side. The result is worse than either knob alone on every metric.
-
-The most likely mechanism: iothreads raises the effective concurrency fan-in to the OSD. With the baseline VM template (single I/O thread), each VM's 32 in-flight ops are queued behind a single QEMU event-loop thread — they arrive at the OSD in bursts, but with implicit serialisation in the guest path. With `ioThreadsPolicy=auto` and 2 I/O threads, the same 32 in-flight ops arrive at the OSD more uniformly and more concurrently from each VM. Across 32 VMs, the OSD sees a higher sustained arrival rate with fewer natural pauses.
-
-At `bluestore_throttle_bytes=262144` (256 KiB), the BlueStore write buffer allows approximately 64 × 4 KiB ops at any moment before throttling the next write submission. With the default throttle (~128 MiB), a multi-IOThread burst from 32 VMs can absorb into the buffer easily; with the 256 KiB throttle, those same bursts immediately hit back-pressure and queue in the OSD's message queue rather than the BlueStore buffer. The result is increased queueing latency at the OSD layer for writes, which then bleeds into reads because the OSD thread pool is spending more time processing queued writes.
-
-In short: iothreads increases the offered-load concurrency per VM, and the tightened throttle becomes the binding constraint precisely because of that increased concurrency. The `high_client_ops` mclock profile does not compensate — at 32-VM uncapped load, client I/O is already the dominant traffic class, so the mclock bias has nothing to de-prioritise that would help.
-
-This is a canonical example of two individually-sensible knobs conflicting at their operating point. The iothreads improvement comes from removing a serialisation bottleneck in the guest path; the BlueStore throttle improvement comes from bounding OSD buffer depth — and increasing guest concurrency is exactly what makes the buffer bound active.
-
----
-
-## Outcome Classification
-
-Using the four-category framework from the candidate evaluation:
-
-| Knob set | IOPS | Write p99 | Read p99 | Classification |
+| Knob set | IOPS | Write p99 | Read p99 | Class |
 |---|---|---|---|---|
-| iothreads alone (C vs A) | +2.0 % (null) | −24.9 % (**big win** ≥20 %) | −52.7 % (**big win** ≥30 %) | **Tail-latency big win** |
-| Ceph-side alone (B vs A) | −3.8 % (null) | +4.1 % (noise/null) | −29.2 % (modest win, near 30 %) | **Mixed** — modest read-tail win, bundled attribution |
-| Combined stack (D vs A) | −8.5 % (**regression** >5 %) | +66.8 % (**regression**) | +102.7 % (**regression**) | **Regression** |
+| IOThreads alone (C against A) | +2.0 % (no change) | -24.9 % (win of 20 % or more) | -52.7 % (win of 30 % or more) | Tail-latency win |
+| Ceph-side alone (B against A) | -3.8 % (no change) | +4.1 % (noise) | -29.2 % (modest win, near 30 %) | Mixed, bundled attribution |
+| Combined stack (D against A) | -8.5 % (regression over 5 %) | +66.8 % (regression) | +102.7 % (regression) | Regression |
 
-### Decisions
+State of each change:
 
-- **iothreads change is merged.** The VM-template commit (`ioThreadsPolicy=auto`, `blockMultiQueue=true`) is in the integration branch. The tail-latency improvement is clear and consistent.
-- **`TUNE_CONFIGS[big-osd+mclock]` is retained as an opt-in config** in `00-config.sh`, but is **not made default**. The read-tail improvement is real but carries bundled attribution (mclock + throttle + memory target), and the small IOPS regression means it is not obviously better than big-osd alone for all workloads.
-- **The combined stack (`big-osd+mclock` with iothreads VM template) is explicitly not recommended** at 32 VMs × QD=32 on rep3-virt. The interaction is anti-additive on every measured metric.
-- **A follow-up sweep** (§11) that separates `osd_memory_target` from the mclock/throttle bundle would clarify attribution in the Ceph-side treatment. This is unfinished work.
+- The IOThreads change is in the VM template (`ioThreadsPolicy=auto`, `blockMultiQueue=true`).
+- `TUNE_CONFIGS[big-osd+mclock]` stays in `00-config.sh` as an opt-in config. It is not the default.
+- The combined stack of `big-osd+mclock` with the IOThreads template is a regression at 32 VMs and QD 32 on `rep3-virt`.
+- A sweep that separates `osd_memory_target` from the mClock and throttle bundle is not yet run.
 
----
+## Reproduce the sweeps
 
-## Reproducibility
+Authenticate to the cluster, source the project `.env` and confirm `HEALTH_OK`. Then run the sweep once with the baseline VM template and once with the IOThreads template:
 
 ```bash
-# Authenticate to ocp-virt-420-v2-cluster, source .env, verify HEALTH_OK.
-
-# Sweep A — VM baseline (pre-iothreads commit), Ceph configs: big-osd and big-osd+mclock
 ./09-run-tune-sweep.sh \
   --pool rep3-virt \
   --configs big-osd,big-osd+mclock \
@@ -175,56 +140,30 @@ Using the four-category framework from the candidate evaluation:
   --qd-list 32 \
   --rate-iops 0 \
   --auto
-# Run ID: tune-20260606-075823
-
-# Sweep B — VM iothreads (post-commit), same Ceph configs
-./09-run-tune-sweep.sh \
-  --pool rep3-virt \
-  --configs big-osd,big-osd+mclock \
-  --fixed-vms 32 \
-  --qd-list 32 \
-  --rate-iops 0 \
-  --auto
-# Run ID: tune-20260606-082906
 ```
 
-Each sweep takes approximately 35–45 minutes including OSD apply (both configs), workload, OSD restore, and report generation. The EXIT trap reverts the cluster on every exit path. Cell A and C data are collected in separate sweep runs (not from the same orchestrator invocation), which means there is inherent cross-run noise; the ±5 % drift check (§3) confirms the noise is within an acceptable band.
+Each sweep takes about 35 to 45 minutes, including OSD apply for both configs, workload, OSD restore and report generation. An exit trap reverts the cluster on every exit path. Cells A and C come from separate sweep runs, so cross-run noise exists. The ±5 percent drift check on cell A confirms the noise is within the band.
 
----
+## Limits of the test
 
-## Limitations
+- **Single QD point.** All data is at QD 32. The interaction could differ at lower queue depths where BlueStore throttle pressure is lower.
+- **Single workload shape.** The 4 KiB mixed 70/30 profile is CPU-hostile and tail-sensitive. Sequential, larger-block or read-dominated workloads give different results.
+- **Single PVC size and VM count.** 150 GiB PVCs and 32 VMs is a mid-density point.
+- **Small VMs only.** `ioThreadsPolicy=auto` gives 2 IOThreads on a 2-vCPU VM and more on a larger VM.
+- **Bundled Ceph-side attribution.** The mClock profile, the BlueStore throttle and `osd_memory_target` are not isolated in cells B and D.
+- **Raw data.** The raw per-VM fio JSON files and per-sweep HTML reports for these sweeps are not kept. The four-cell numbers come from the saved `qd-summary.json` and `qd.csv` values.
 
-- **Single QD point.** All data is at QD=32. The interaction term could differ at lower queue depths where BlueStore throttle pressure is less. A QD sweep would reveal whether the regression is specific to high fan-in or structural.
-- **Single workload shape.** `mixed-70-30-rated.fio` at 4 KiB is chosen to be CPU-hostile and tail-sensitive, but results will differ for sequential, larger-block, or read-dominated workloads.
-- **Single PVC size and VM count.** 150 GiB PVCs, 32 VMs. The iothreads benefit could scale or diminish with VM count; 32 VMs at 2 vCPU each is a mid-density point.
-- **Small VMs only.** `ioThreadsPolicy=auto` on a 2-vCPU VM gives 2 IOThreads. On a 4- or 8-vCPU VM the thread count would increase; the interaction with the BlueStore throttle could be stronger or weaker, and the iothreads benefit could differ.
-- **Bundled Ceph-side attribution (cells B and D).** The three Ceph-side changes (mclock profile, BlueStore throttle, osd_memory_target) are not independently isolated. The read p99 improvement in cell B could be partially or predominantly driven by the memory target lift rather than mclock or throttle. A follow-up splitting `osd_memory_target` into its own cell would clarify.
+## Next steps
 
----
+- A three-way factorial that separates `osd_memory_target` from the mClock and throttle bundle.
+- A QD sweep (1, 2, 4, 8, 16, 32 and 64) with the IOThreads template.
+- A run on 4-vCPU and 8-vCPU VMs.
 
-## Artefacts
+Read [Tune ODF OSD resources on ROKS](odf-osd-resource-tuning-2026-06-04.md) for the `big-osd` base this test builds on.
 
-The canonical sweep result directories (`results/tune-20260606-075823/` for Sweep A and `results/tune-20260606-082906/` for Sweep B) and the per-sweep HTML reports were written into a git worktree that was removed before the data could be copied to the main checkout. The 4-cell numbers above were extracted from `qd-summary.json` and `qd.csv` into this writeup before the cleanup, so the headline data is intact, but the raw per-VM fio JSONs and the HTML reports are gone.
+## Where these come from
 
-Reproducible by re-running the sweeps per §Reproducibility (~1 h cluster contact for both combined).
-
-Lineage docs:
-```
-docs/examples/odf-ceph-tuning-candidates-2026-06-04.md             ← candidate shortlist
-docs/examples/odf-osd-resource-tuning-2026-06-04.md                ← prior big-osd baseline writeup
-docs/superpowers/specs/2026-06-05-odf-ceph-tuning-followup-design.md  ← spec
-docs/superpowers/plans/archive/2026-06-05-odf-ceph-tuning-followup.md         ← implementation plan
-```
-
----
-
-## Cross-references
-
-**Backward:**
-- [2026-06-04 OSD-resource tuning writeup](odf-osd-resource-tuning-2026-06-04.md) — establishes the big-osd base that this experiment builds on; documents the five discoveries (spec.resources.osd ignored, pod-readiness vs spec-convergence race, OCS-operator reconcile lag, ROKS no-MCP, capacity fit).
-- [Candidate tuning list](odf-ceph-tuning-candidates-2026-06-04.md) — identifies iothreads and mclock+throttle as the highest-priority candidates coming out of the 2026-06-04 data; provides the outcome-classification framework used in §7.
-
-**Forward (hypothetical follow-up work):**
-- A three-way factorial separating `osd_memory_target` from `mclock_profile + bluestore_throttle` would resolve the attribution ambiguity in cell B, and would answer whether the memory target alone explains the read p99 improvement.
-- A QD sweep (QD = 1, 2, 4, 8, 16, 32, 64) with the iothreads-enabled VM template would characterise whether the iothreads benefit scales with queue depth — specifically whether the BlueStore throttle interaction is depth-sensitive.
-- Testing on larger VMs (4 or 8 vCPU) would determine whether `ioThreadsPolicy=auto` provides proportionally more benefit or whether the BlueStore throttle conflict intensifies at higher thread counts.
+- Repository files: `00-config.sh`, `09-run-tune-sweep.sh`, `lib/tune-helpers.sh`, `vm-templates/vm-template.yaml`. See `evidence/odf-ceph-tuning-followup.md`.
+- [Ceph mClock configuration reference (Reef)](https://docs.ceph.com/en/reef/rados/configuration/mclock-config-ref/)
+- [Ceph BlueStore configuration reference (Reef)](https://docs.ceph.com/en/reef/rados/configuration/bluestore-config-ref/)
+- [Scaling virtio-blk disk I/O with IOThread Virtqueue Mapping (Red Hat Developer)](https://developers.redhat.com/articles/2024/09/05/scaling-virtio-blk-disk-io-iothread-virtqueue-mapping)

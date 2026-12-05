@@ -1,0 +1,80 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "fio: a job file, an engine, a disk and the metrics",
+ "legend": [
+  "Bold and numbered: what fio reads, drives and reports",
+  "1  Job file rw, bs, iodepth, numjobs",
+  "2  fio libaio engine, direct=1",
+  "3  Disk under test",
+  "4  JSON output",
+  "5  IOPS, bandwidth, latency"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "job",
+   "icon": "Code",
+   "label": "Job file\nrw, bs, iodepth,\nnumjobs",
+   "x": 90,
+   "y": 208,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "fio",
+   "icon": "Code",
+   "label": "fio\nlibaio engine,\ndirect=1",
+   "x": 320,
+   "y": 208,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "disk",
+   "icon": "BlockVolume",
+   "label": "Disk under test",
+   "x": 550,
+   "y": 208,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "json",
+   "icon": "Logging",
+   "label": "JSON output",
+   "x": 780,
+   "y": 208,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "met",
+   "icon": "Monitoring",
+   "label": "IOPS, bandwidth,\nlatency",
+   "x": 1010,
+   "y": 208,
+   "new": true,
+   "callout": 5
+  }
+ ],
+ "edges": [
+  {
+   "from": "job",
+   "to": "fio"
+  },
+  {
+   "from": "fio",
+   "to": "disk",
+   "label": "I/O"
+  },
+  {
+   "from": "disk",
+   "to": "json"
+  },
+  {
+   "from": "json",
+   "to": "met"
+  }
+ ]
+}

@@ -8,6 +8,13 @@ This page documents every parameter in `00-config.sh` — the single source of t
 
 > **Note:** `00-config.sh` validates cluster connectivity (`oc cluster-info`) on load. If the `oc` CLI is not authenticated or the cluster is unreachable, sourcing the config will fail with `[FATAL] oc CLI not authenticated or cluster unreachable`. Run `oc login` first.
 
+![Environment variables and the defaults in 00-config.sh both reach the suite scripts, which write results and reports.](images/configuration-reference.drawio.svg)
+
+[Download the editable diagram](images/configuration-reference.drawio.svg). Bold labels are the two sources of settings that this page documents; grey labels are the scripts that read them and what they write.
+
+1. Environment variables set before a run override a default.
+2. The file 00-config.sh holds every default and every array.
+
 ## Terms used in this guide
 
 - **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
@@ -215,7 +222,7 @@ All VPC File SCs use one of two underlying VPC file share profiles:
 
 **rfs profile:** Regional file shares with cross-zone replication. Not available by default — requires opening an IBM support ticket for VPC allowlisting. Provisioning fails with `'rfs' profile is not accessible` until allowlisted.
 
-Each base SC also has `-metro-`, `-retain-`, and `-metro-retain-` variants (see filtering below).
+Each base SC also has `-metro-`, `-retain-`, and `-metro-retain-` variants (see the filtering rules in this section).
 
 ### Why Filter Variants?
 
@@ -275,7 +282,7 @@ export BLOCK_CSI_DEDUP="${BLOCK_CSI_DEDUP:-true}"
 |----------|---------|-------------|
 | `BLOCK_CSI_ENABLED` | `true` | Enable IBM Cloud Block CSI StorageClass discovery. Only relevant for VSI clusters — BM clusters exit cleanly. |
 | `BLOCK_CSI_DISCOVERY` | `auto` | Set to `auto` to discover all `vpc-block` StorageClasses at runtime. |
-| `BLOCK_CSI_DEDUP` | `true` | When auto-discovering, skip `-metro-` and `-retain-` variants (same I/O perf as base SC). |
+| `BLOCK_CSI_DEDUP` | `true` on single-zone clusters, `false` on multi-zone clusters | When auto-discovering, skip `-metro-` and `-retain-` variants (same I/O perf as base SC on a single zone). |
 
 The `03-setup-block-storage.sh` script discovers IBM Cloud Block CSI StorageClasses on VSI clusters. On bare metal clusters (where IBM Cloud Block CSI is not available), it exits cleanly. See [VSI Storage Testing Guide](vsi-storage-testing-guide.md) for details.
 
@@ -447,8 +454,15 @@ LOG_LEVEL=DEBUG ./04-run-tests.sh
 
 Arrays (`VM_SIZES`, `PVC_SIZES`, etc.) can only be overridden by editing `00-config.sh` directly.
 
-## Next Steps
+## Next steps
 
 - [Running Tests](running-tests.md) — Execute the test suite with these settings
 - [Customization](customization.md) — Adding pools, profiles, and sizes
 - [Test Matrix Explained](../architecture/test-matrix-explained.md) — How config maps to test permutations
+
+## Where these come from
+
+- Every default is read from `00-config.sh` in this repository.
+- Kubernetes StorageClasses: [https://kubernetes.io/docs/concepts/storage/storage-classes/](https://kubernetes.io/docs/concepts/storage/storage-classes/)
+- fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
+- IBM Cloud block storage profiles: [https://cloud.ibm.com/docs/vpc?topic=vpc-block-storage-profiles](https://cloud.ibm.com/docs/vpc?topic=vpc-block-storage-profiles)

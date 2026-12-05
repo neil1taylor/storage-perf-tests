@@ -6,6 +6,30 @@ Learn how Ceph uses failure domains and the CRUSH hierarchy to place copies, how
 
 This page explains failure domains — the core concept that determines how Ceph distributes data to survive hardware failures. It covers the CRUSH algorithm, how ROKS assigns nodes to racks, why cluster sizing in multiples of 3 matters, and how failure domain choices affect which storage pools are possible. This is the most ROKS-specific content in the documentation — most of this information is not available in upstream Ceph or ODF docs.
 
+![The CRUSH tree for a 3-node cluster: a root, three racks, one host in each rack and eight OSDs in each host.](images/failure-domains-and-topology.drawio.svg)
+
+[Download the editable diagram](images/failure-domains-and-topology.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. CRUSH root default
+2. rack0
+3. rack1
+4. rack2
+5. host worker-1
+6. host worker-2
+7. host worker-3
+8. osd.0 to osd.7
+9. osd.8 to osd.15
+10. osd.16 to osd.23
+
+## Terms used in this page
+
+- **Failure domain**: The unit of hardware that Ceph keeps copies or chunks apart in: an OSD, host, rack or zone.
+- **CRUSH**: Controlled Replication Under Scalable Hashing. The algorithm that decides which OSDs store each piece of data, using a hierarchy of failure domains.
+- **CRUSH rule**: The rule a pool uses to choose OSDs: which root, which failure domain, which device class.
+- **Rack (ROKS)**: A label that ROKS gives each worker node. ODF turns it into a rack level in the CRUSH tree.
+- **OSD (Object Storage Daemon)**: The Ceph process that stores data on one disk.
+- **OOB (out-of-box)**: The pool and settings ODF creates by default when it is installed.
+
 ## What Are Failure Domains?
 
 A **failure domain** is a group of components that can fail together. When a power supply dies, it takes down one server. When a rack loses its top-of-rack switch, every server in that rack goes offline. When an availability zone floods, every rack in that zone is lost.
@@ -129,7 +153,7 @@ Key observations:
 - **WEIGHT** — Proportional to disk capacity. Each 2.9 TB NVMe drive has weight ~2.91. Host weights are the sum of their OSDs. The root weight is the total.
 - **CLASS** — All drives show `ssd` because ROKS bare metal uses NVMe.
 - **Hierarchy** — `root default → rack rack0 → host worker-1 → osd.0-7`. The rack layer exists because ROKS assigns a rack label to each worker node.
-- **1:1:1 balance** — With one host per rack, each rack has equal weight. This is the ideal topology for a 3-node cluster.
+- **1:1:1 balance** — With one host per rack, each rack has equal weight. This is the balanced topology for a 3-node cluster.
 
 ## Failure Domain Options in Detail
 
@@ -142,7 +166,7 @@ With `failureDomain: osd`, each replica or EC chunk is placed on a different OSD
 **Use case:** Testing or development environments where you need pool configurations that require more failure domains than you have hosts. For example, ec-4-2 on a 3-node cluster (6 chunks need 6 domains — 3 hosts aren't enough, but 24 OSDs are).
 
 ```yaml
-# Not recommended for production
+# Testing only: a host failure can lose more than one copy
 spec:
   failureDomain: osd
   erasureCoded:
@@ -246,7 +270,7 @@ rack1: [worker-2]  ← 8 OSDs
 rack2: [worker-3]  ← 8 OSDs
 ```
 
-This is the ideal topology:
+This is the balanced topology:
 - Each rack has equal weight (same number of OSDs)
 - `failureDomain: host` and `failureDomain: rack` are equivalent
 - PG distribution is perfectly balanced across racks
@@ -744,10 +768,19 @@ The choice of `failureDomain: host` has a measurable effect on benchmark results
 
 **EC pools on 3-node clusters:** ec-2-1 is the only EC pool possible with 3 hosts. Its 3 chunks (2 data + 1 coding) map one per host, similar to rep3. The write path is slower due to parity computation and the need to write all 3 chunks before acknowledging (same as rep3's 3 replicas, plus encoding overhead).
 
-## Next Steps
+## Next steps
 
 - [Ceph and ODF](ceph-and-odf.md) — Ceph architecture, pools, RBD, ODF configuration
 - [Erasure Coding Explained](erasure-coding-explained.md) — EC vs replication deep dive, chunk mechanics
 - [CephBlockPool Setup Guide](../guides/ceph-pool-setup.md) — Step-by-step pool creation, PG autoscaler
 - [Configuration Reference](../guides/configuration-reference.md) — All `00-config.sh` parameters including `ODF_POOLS`
 - [Troubleshooting](../guides/troubleshooting.md) — Pool creation failures, PG issues, performance problems
+
+## Where these come from
+
+- [Ceph CRUSH maps](https://docs.ceph.com/en/latest/rados/operations/crush-map/)
+- [Ceph pools](https://docs.ceph.com/en/latest/rados/operations/pools/)
+- [Ceph erasure code](https://docs.ceph.com/en/latest/rados/operations/erasure-code/)
+- [Red Hat OpenShift Data Foundation documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
+- [IBM Cloud Red Hat OpenShift documentation](https://cloud.ibm.com/docs/openshift)
+- Repository files: `00-config.sh` (`ODF_POOLS`), `01-setup-storage-pools.sh`, `README.md`

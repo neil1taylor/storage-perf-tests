@@ -1,14 +1,40 @@
-# Project Architecture
+# Understand the ROKS VM storage test suite architecture
+
+The test suite is numbered Bash scripts that read one config file, create pools and VMs, run fio, collect results and write reports. This page maps them.
 
 [Back to Index](../index.md)
 
 This page explains the design philosophy, execution pipeline, and internal structure of the test suite. It's intended for contributors or anyone who wants to understand or modify the codebase.
 
+![Six numbered pipeline stages from the config file to cleanup, with the shared library, cloud-init and template files feeding the main test loop.](images/project-architecture.drawio.svg)
+
+[Download the editable diagram](images/project-architecture.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. 00-config.sh settings
+2. 01 to 03 storage setup
+3. 04-run-tests.sh main loop
+4. 05-collect- results.sh
+5. 06-generate- report.sh
+6. 07-cleanup.sh
+7. lib/ helpers, cloud-init, templates
+
+## Terms used in this page
+
+- **ROKS (Red Hat OpenShift on IBM Cloud)**: IBM's managed OpenShift service. IBM runs the control plane; you run the worker nodes.
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster workers and exposes the storage through StorageClasses.
+- **CephBlockPool**: A Ceph pool definition in ODF for block storage. Each pool has a replication or erasure coding policy.
+- **StorageClass**: A Kubernetes object that says which storage backend and settings to use when a volume is requested.
+- **fio (Flexible I/O Tester)**: The benchmark tool the suite runs inside each VM.
+- **cloud-init**: The tool that configures a VM at first boot. Here it installs fio and starts the benchmark service.
+- **`oc` and `virtctl`**: `oc` is the OpenShift command-line client. `virtctl` is the KubeVirt client; the suite uses `virtctl ssh` to reach VMs.
+- **Run ID**: The unique name of one test run, formatted `perf-YYYYMMDD-HHMMSS`. Labels, results folders and the checkpoint file use it.
+- **Checkpoint**: A file that records each completed test so `--resume` can skip it.
+
 ## Design Philosophy
 
 ### Numbered Scripts
 
-Scripts are numbered `00-07` and run sequentially. This provides:
+Scripts `00` to `07` form the main pipeline and run in order. Scripts `08` to `10` are separate tools: `08-run-pod-test.sh` runs fio in a pod instead of a VM, `09-preflight-check.sh` checks cluster health, `09-run-tune-sweep.sh` and `10-run-scale-test-tuned.sh` apply ODF tuning settings around a test and restore the cluster afterwards. The numbering provides:
 - **Clear execution order** — you can see the pipeline at a glance
 - **Incremental execution** — run only the steps you need
 - **Failure isolation** — if step 04 fails, steps 01-02 don't need to be re-run
@@ -146,7 +172,7 @@ All test resources carry a consistent set of labels:
 ```yaml
 labels:
   app: vm-perf-test                         # Identifies all test resources
-  perf-test/run-id: perf-20260214-103000    # Unique per execution
+  perf-test/run-id: perf-YYYYMMDD-HHMMSS    # Unique per execution
   perf-test/storage-pool: rep3              # Which pool this test used
   perf-test/vm-size: small                  # VM size category
   perf-test/pvc-size: 150Gi                 # PVC size
@@ -196,9 +222,17 @@ The test suite uses several error-handling strategies:
 - Sanitized to lowercase alphanumeric + hyphens (pure bash, no external commands)
 - Trailing hyphens are stripped
 
-## Next Steps
+## Next steps
 
 - [Test Matrix Explained](test-matrix-explained.md) — How the main loop works
 - [Parallel Execution](parallel-execution.md) — Pool-level dispatch, auto-scaling, and isolation
 - [Template Rendering](template-rendering.md) — The rendering pipeline
 - [Configuration Reference](../guides/configuration-reference.md) — All config parameters
+
+## Where these come from
+
+- [Kubernetes: labels and selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)
+- [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)
+- [cloud-init documentation](https://cloudinit.readthedocs.io/en/latest/)
+- [KubeVirt user guide](https://kubevirt.io/user-guide/)
+- Repository files: `00-config.sh` to `07-cleanup.sh`, `08-run-pod-test.sh`, `09-preflight-check.sh`, `09-run-tune-sweep.sh`, `10-run-scale-test-tuned.sh`, `run-all.sh`, `lib/vm-helpers.sh`, `lib/wait-helpers.sh`, `lib/report-helpers.sh`, `lib/tune-helpers.sh`

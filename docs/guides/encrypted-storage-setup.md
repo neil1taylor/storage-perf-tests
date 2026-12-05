@@ -173,7 +173,7 @@ For this test suite, the secret must exist in:
 | Namespace | Created by | Purpose |
 |-----------|------------|---------|
 | `vm-perf-test` | `01-setup-storage-pools.sh` (automatic) | Benchmark VMs created by `04-run-tests.sh` |
-| `default` | Manual (see command above) | Ad-hoc VM testing |
+| `default` | Manual (see the `ceph config` command in this section) | Ad-hoc VM testing |
 
 **Why a separate per-namespace secret?** This is a security boundary. Cluster admins control which namespaces can provision encrypted volumes by choosing where to create this secret. A namespace without the secret cannot create encrypted PVCs.
 
@@ -299,7 +299,7 @@ spec:
     requests:
       storage: 1Gi
 EOF
-oc get pvc test-encrypted-pvc -w   # Should reach Bound within ~30s
+oc get pvc test-encrypted-pvc -w   # Reaches Bound within about 30 s
 oc delete pvc test-encrypted-pvc
 ```
 
@@ -312,13 +312,13 @@ cannot create encrypted volume from unencrypted volume
 "ocs-storagecluster-cephblockpool/csi-vol-..."
 ```
 
-### Impact on VMs
+## Impact on VMs
 
 This directly affects VM creation. OpenShift Virtualization boots VMs by cloning a root disk from a golden image DataSource (e.g., the Fedora image in `openshift-virtualization-os-images`). These golden images are stored as **unencrypted** RBD volumes. If you create a VM from the OpenShift console and select the encrypted StorageClass for the root disk, the DataVolume clone will fail silently — the VM stays in `Provisioning` with the PVC stuck in `Pending` indefinitely.
 
 The CSI provisioner retries every few minutes but the error is permanent. The only indication is in the CSI controller pod logs (`openshift-storage.rbd.csi.ceph.com-ctrlplugin-*`), not in `oc get events`.
 
-### What Works and What Doesn't
+## What Works and What Doesn't
 
 | Scenario | Works? | Why |
 |----------|--------|-----|
@@ -328,11 +328,11 @@ The CSI provisioner retries every few minutes but the error is permanent. The on
 | VM root disk with encrypted SC (from console) | **No** | Golden image DataSources are unencrypted |
 | VM data disk with encrypted SC | Yes | Created as an empty PVC, no clone |
 
-### Workarounds
+## Workarounds
 
-**For the OpenShift console:** Do not select the encrypted StorageClass for VM root disks. Use `ocs-storagecluster-ceph-rbd` or `ocs-storagecluster-ceph-rbd-virtualization` for the boot disk. If you need the data disk encrypted, add a second disk using the encrypted SC. Alternatively, use one of the YAML templates below.
+**For the OpenShift console:** Do not select the encrypted StorageClass for VM root disks. Use `ocs-storagecluster-ceph-rbd` or `ocs-storagecluster-ceph-rbd-virtualization` for the boot disk. If you need the data disk encrypted, add a second disk using the encrypted SC. Alternatively, use one of the YAML templates in this section.
 
-### How the Test Suite Handles Encryption
+## How the Test Suite Handles Encryption
 
 The existing project template (`vm-templates/vm-template.yaml`) already handles encrypted pools correctly. It uses two separate StorageClass placeholders:
 
@@ -364,7 +364,7 @@ No template changes are needed to benchmark encrypted pools — just run:
 ./04-run-tests.sh --quick --pool rep3-enc
 ```
 
-### Creating Custom VM Templates for Encrypted Pools
+## Creating Custom VM Templates for Encrypted Pools
 
 If you want to create your own VM templates for encrypted storage outside the test suite, the key rule is: **use the non-encrypted SC for the root disk, encrypted SC for additional disks only**.
 
@@ -374,9 +374,9 @@ You can copy the existing project template as a starting point:
 cp vm-templates/vm-template.yaml vm-templates/vm-template-encrypted.yaml
 ```
 
-The template is already structured correctly — the root disk DataVolume uses `__ROOT_SC__` (non-encrypted) and the data PVC uses `__SC_NAME__` (pool-specific). No modifications are needed. But if you want a self-contained template without placeholders (for use outside the test suite), see the standalone example below.
+The template is already structured correctly — the root disk DataVolume uses `__ROOT_SC__` (non-encrypted) and the data PVC uses `__SC_NAME__` (pool-specific). No modifications are needed. But if you want a self-contained template without placeholders (for use outside the test suite), see the standalone example in this section.
 
-### Standalone VM Template with Encrypted Data Disk
+## Standalone VM Template with Encrypted Data Disk
 
 The following creates a Fedora VM with a **non-encrypted root disk** (cloned from the golden image) and an **encrypted data disk**. No placeholder substitution needed — apply directly with `oc apply`.
 
@@ -484,16 +484,16 @@ oc apply -f fedora-encrypted-vm.yaml -n default
 oc get vm fedora-encrypted-demo -w
 ```
 
-### Adapting the Standalone Template
+## Adapting the Standalone Template
 
 To customise the template for different use cases:
 
 | Change | What to modify |
 |--------|---------------|
-| Different OS | Change `sourceRef.name` in `dataVolumeTemplates` (see table below) |
+| Different OS | Change `sourceRef.name` in `dataVolumeTemplates` (see the OS table in this section) |
 | Larger root disk | Change `storage: 30Gi` in `dataVolumeTemplates` |
 | Different VM size | Change `cores` and `memory` |
-| Root disk also encrypted | Not possible with golden image cloning (see above) |
+| Root disk also encrypted | Not possible with golden image cloning (see Cloning from Unencrypted Sources) |
 | Multiple encrypted data disks | Add more PVC resources and corresponding entries in `spec.template.spec.domain.devices.disks` and `spec.template.spec.volumes` |
 
 Available DataSources for the root disk (replace `fedora` in `sourceRef.name`):
@@ -509,7 +509,7 @@ Available DataSources for the root disk (replace `fedora` in `sourceRef.name`):
 | `win10` | Windows 10 |
 | `win11` | Windows 11 |
 
-### Why Cloning to Encrypted PVCs Fails
+## Why Cloning to Encrypted PVCs Fails
 
 CDI's host-assisted copy (`cdi.kubevirt.io/clone-strategy: copy`) does not allow copying a non-encrypted golden image into an encrypted PVC: it fails the same way as the CSI snapshot clone. The CDI source pod successfully reads and streams all the data, but the upload server returns `400 Bad Request` when finalizing the write to the encrypted target:
 
@@ -527,7 +527,7 @@ Both CDI clone strategies fail with encrypted targets:
 | CSI snapshot clone | `CreateVolume` from snapshot | CSI driver rejects: "cannot create encrypted volume from unencrypted volume" |
 | Host-assisted copy | CDI pods read source, upload to target | Upload server returns 400 writing to LUKS2 device |
 
-### Fully Encrypted Boot Disks via Direct Import
+## Fully Encrypted Boot Disks via Direct Import
 
 While **cloning** to encrypted PVCs fails, **importing** directly into one works. CDI's importer pod writes to the PVC after the CSI node plugin has already opened the LUKS2 container, so the importer sees a normal block device.
 
@@ -626,7 +626,7 @@ oc apply -f fedora-fully-encrypted-vm.yaml -n default
 oc get vm fedora-fully-encrypted -w
 ```
 
-### Creating a Reusable Encrypted DataSource
+## Creating a Reusable Encrypted DataSource
 
 To avoid re-importing the image for every new VM, snapshot the encrypted PVC and register it as a DataSource:
 
@@ -682,7 +682,7 @@ dataVolumeTemplates:
 
 This gives you fast snapshot-based cloning for encrypted boot disks. The trade-off is that the encrypted DataSource is not auto-updated by the DataImportCron — you must re-import and re-snapshot when you want a newer Fedora image.
 
-### Container Disk Registry URLs
+## Container Disk Registry URLs
 
 To find the registry URL for other OS images, check the DataImportCron:
 
@@ -699,7 +699,7 @@ Common images:
 | CentOS Stream 9 | `docker://quay.io/containerdisks/centos-stream:9` |
 | RHEL 9 | `docker://registry.redhat.io/rhel9/rhel-guest-image:latest` |
 
-### When to Use Each Approach
+## When to Use Each Approach
 
 | Approach | Boot disk encrypted? | Clone speed | Auto-updates? | Complexity |
 |----------|---------------------|-------------|--------------|------------|
@@ -713,7 +713,7 @@ For most use cases, the first approach (non-encrypted root, encrypted data) is s
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| PVC stuck in `Pending`, no provisioner errors | `ceph-csi-kms-token` missing in PVC namespace | Create the tenant token secret (see above) |
+| PVC stuck in `Pending`, no provisioner errors | `ceph-csi-kms-token` missing in PVC namespace | Create the tenant token secret (see IBM Key Protect Integration) |
 | PVC `Pending` + `ExternalProvisioning` event | CSI provisioner waiting on KMS authentication | Check `ibm-kp-secret` exists and API key is valid |
 | PVC `Pending` + KMS connection error in CSI logs | Wrong `IBM_KP_BASE_URL` region or Key Protect instance unreachable | Verify endpoint matches Key Protect region |
 | PVC `Pending` + `InvalidRootKey` | Root key ID in `ibm-kp-secret` doesn't exist in Key Protect | Verify the root key exists and is in `Active` state |
@@ -723,7 +723,13 @@ For most use cases, the first approach (non-encrypted root, encrypted data) is s
 | Encrypted PVC works but VM fails to boot | LUKS open fails on node (dm-crypt error) | Check `dmesg` on the worker node; may indicate kernel/dm-crypt issue |
 | IAM authentication failures after key rotation | API key rotated in IBM Cloud but not updated in cluster | Update `ibm-kp-secret` and re-create `ceph-csi-kms-token` in all namespaces |
 
-## References
+## Next steps
+
+- [Create a custom CephBlockPool on ROKS with ODF](ceph-pool-setup.md) builds the pool that an encrypted StorageClass points at.
+- [Run the storage performance test suite on ROKS](running-tests.md) runs the suite with the `rep3-enc` pool.
+- [Look up every 00-config.sh setting for the test suite](configuration-reference.md) lists the pool settings.
+
+## Where these come from
 
 - [ODF Encryption Documentation (Red Hat)](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation/4.18/html/managing_and_allocating_storage_resources/configuring-storage-encryption_rhodf)
 - [IBM Key Protect Documentation](https://cloud.ibm.com/docs/key-protect)

@@ -14,6 +14,15 @@ The patterns described here are based on random 4k I/O (the `random-rw` profile 
 - Know why volumeMode Block and erasure coding change write latency.
 - Know how a latency ranking can mislead.
 
+![A test VM running 4k random fio reaches four backends: replicated Ceph RBD, CephFS, IBM Cloud File and Pool CSI, and erasure coded Ceph RBD, each with a different latency range.](images/latency-patterns.drawio.svg)
+
+[Download the editable diagram](images/latency-patterns.drawio.svg). Bold labels are the four backends this guide compares; the grey label is the test VM.
+
+1. Ceph RBD replicated: reads under 1 ms, writes 36 to 87 ms.
+2. CephFS: writes 13 to 377 ms at p99.
+3. IBM Cloud File and Pool CSI over NFS: reads 2 to 128 ms, writes 5 to 130 ms.
+4. Ceph RBD erasure coded: reads 5 to 10 ms, writes 100 to 170 ms.
+
 ## Terms used in this guide
 
 - **RBD (RADOS block device)**: the Ceph block storage type that backs the ODF block StorageClasses.
@@ -102,7 +111,7 @@ The `rep3-virt` StorageClass uses the ODF virtualization SC with `exclusive-lock
 
 With `volumeMode: Block`, the `exclusive-lock` feature enables write optimizations at the OSD level — single-writer guarantees allow the OSD to skip coordination overhead. The `object-map` feature speeds up sparse image operations. Combined with `rxbounce` (correctness fix for guest OS CRC errors), these features deliver measurable benefits even with O_DIRECT fio workloads.
 
-### Practical Recommendation
+### Practical choice
 
 Use `rep3-virt` with `volumeMode: Block` for production VMs. This combination delivers the best overall performance — 186K random IOPS and 21.7 GiB/s sequential throughput — while maintaining 3-way replication for data safety.
 
@@ -243,10 +252,17 @@ The key difference is **PVC bind time**: Pool CSI binds PVCs almost instantly fr
 
 7. **CephFS cannot benefit from Block PVCs** and retains the file indirection overhead. Use RBD for VM workloads unless POSIX shared filesystem semantics are required.
 
-## Next Steps
+## Next steps
 
 - ODF Write Latency Investigation — Layer-by-layer analysis proving `disk.img` file indirection as the primary write latency bottleneck, and `volumeMode: Block` as the fix
 - [Understanding Results](understanding-results.md) — How to read all report formats and analysis tips
 - [fio Profiles Reference](../architecture/fio-profiles-reference.md) — What each benchmark profile measures
 - [CephBlockPool Setup](ceph-pool-setup.md) — Image features, VM-optimized settings, and performance impact
 - [Configuration Reference](configuration-reference.md) — The three rep3 variants and their differences
+
+## Where these come from
+
+- Ceph pools: [https://docs.ceph.com/en/latest/rados/operations/pools/](https://docs.ceph.com/en/latest/rados/operations/pools/)
+- fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
+- KubeVirt user guide: [https://kubevirt.io/user-guide/](https://kubevirt.io/user-guide/)
+- The latency figures come from the ranking reports in this repository: `docs/ranking-perf-20260228-164717.html` and `docs/compare-perf-20260228-164717-vs-perf-20260227-203655.html`.

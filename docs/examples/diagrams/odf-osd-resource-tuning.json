@@ -1,0 +1,85 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "OSD resources changed in the tuning test",
+ "legend": [
+  "Bold: OSD sizes compared in this page",
+  "1  OSD size before the change (the baseline)",
+  "2  OSD size after the change (big-osd)",
+  "3  the field that sets the OSD size",
+  "Grey: the test VMs and the pool they write to"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "a",
+   "icon": "KubeVirtVM",
+   "label": "32 test VMs\nmixed 70/30, 4 KiB",
+   "x": 72,
+   "y": 290
+  },
+  {
+   "id": "b",
+   "icon": "CephPool",
+   "label": "Pool rep3-virt\n3-way replicated RBD",
+   "x": 360,
+   "y": 290
+  },
+  {
+   "id": "c",
+   "icon": "CephOSD",
+   "label": "24 OSDs, default\n2 vCPU, 5 GiB each",
+   "x": 720,
+   "y": 220,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "d",
+   "icon": "CephOSD",
+   "label": "24 OSDs, big-osd\n6 vCPU, 24 GiB each",
+   "x": 720,
+   "y": 390,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "e",
+   "icon": "Code",
+   "label": "StorageCluster\nstorageDeviceSets[0].resources",
+   "x": 1020,
+   "y": 300,
+   "new": true,
+   "callout": 3
+  }
+ ],
+ "edges": [
+  {
+   "from": "a",
+   "to": "b"
+  },
+  {
+   "from": "b",
+   "to": "c"
+  },
+  {
+   "from": "b",
+   "to": "d"
+  },
+  {
+   "from": "e",
+   "to": "d"
+  }
+ ],
+ "frames": [
+  {
+   "id": "rk",
+   "type": "cloud",
+   "label": "ROKS cluster: 3 workers (bx2d.metal.96x384), eu-de-2",
+   "x": 40,
+   "y": 150,
+   "w": 1200,
+   "h": 380
+  }
+ ]
+}

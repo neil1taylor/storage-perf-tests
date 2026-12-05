@@ -1,250 +1,187 @@
-# Further ODF/Ceph Tuning Candidates for ROKS — Planning Doc
+# Choose ODF and Ceph tuning changes to cut write latency
 
-**Date:** 2026-06-04
-**Cluster:** `ocp-virt-420-v2-cluster` (IBM Cloud ROKS, eu-de)
-**ODF version:** `4.20.7-rhodf` (Ceph Reef 18.x)
-**Source workload:** `mixed-70-30-rated.fio` (4 KiB random, 70/30 R/W) on `rep3-virt`
-**Companion doc:** [`odf-osd-resource-tuning-2026-06-04.md`](odf-osd-resource-tuning-2026-06-04.md) — what we already proved (2.89× IOPS lift from OSD resources).
+Three managed-ODF paths apply tuning changes without operator reverts. Candidate changes are ranked by expected effect on 4 KiB random write p99 on ROKS.
 
----
+![Three places a tuning change can be applied. The VM template, the StorageCluster cephConfig field and a sibling StorageClass each change the test VMs, the 24 OSDs or the rep3-virt pool.](images/odf-ceph-tuning-candidates.drawio.svg)
 
-## Why this doc exists
+[Download the editable diagram](images/odf-ceph-tuning-candidates.drawio.svg). Grey labels are the VMs, OSDs and pool that the paths change. Bold labels are the three paths.
 
-The 2026-06-04 OSD-resource sweep on this cluster lifted aggregate IOPS 2.89× and write p99 5× by tripling per-OSD CPU. Big win, but write p99 still sits at 53 ms at 32 VMs / QD=32 — well above the 5 ms SLA target. This document records the next set of tuning candidates worth testing in a follow-up session, the safe injection paths for each on a managed ODF cluster, and the "don't bother" list so we don't waste cluster time on changes that won't move the needle.
+1. VM template (Path B): changes apply on the next VM creation.
+2. StorageCluster `cephConfig` (Path A): the operator merges the keys and Ceph applies them live.
+3. Sibling StorageClass (Path C): StorageClass parameters cannot change after creation, so a new class is needed.
 
-Research conducted 2026-06-04 against ODF 4.20.7-rhodf, Ceph Reef 18.x, Rook 1.16 (the version line ODF 4.20 ships).
+[Back to Documentation Index](../index.md)
 
----
+The cluster is a ROKS cluster in eu-de with ODF `4.20.7-rhodf` (Ceph Reef 18.x) and the workload `mixed-70-30-rated.fio` (4 KiB random, 70/30 read/write) on `rep3-virt`. The companion page [Tune ODF OSD resources on ROKS](odf-osd-resource-tuning-2026-06-04.md) shows what OSD resources alone achieve: 2.89 times the IOPS. Write p99 still sits at 53 ms at 32 VMs and queue depth 32, against a 5 ms target. This page lists the next candidates and the paths that reach the cluster. The candidates are untested here, except where [Test iothreads and Ceph settings on ODF](odf-ceph-tuning-followup-2026-06-06.md) reports a result.
 
-## The safe injection paths on managed ODF
+## Terms used in this page
 
-Three mechanisms reach the cluster without being reverted by OCS-operator reconciles:
+- **OSD (object storage daemon)**: the Ceph process that stores data on one drive.
+- **BlueStore**: the Ceph storage engine that writes to the drive.
+- **mClock**: the Ceph scheduler that shares OSD capacity between client I/O and background work such as recovery and scrubs.
+- **IOThread**: a QEMU thread that handles disk I/O for a VM.
+- **virtio-blk**: the paravirtualized block device that gives a VM its disk.
+- **krbd**: the Linux kernel RBD client that maps a Ceph volume as a block device on the node.
+- **StorageCluster**: the ODF custom resource that sets how ODF configures Ceph.
+- **p99 latency**: the latency that 99 percent of operations beat.
+- **QD (queue depth)**: the number of I/O requests kept in flight.
 
-### Path A — `StorageCluster.spec.managedResources.cephCluster.cephConfig` *(preferred for Ceph daemon settings)*
+## Safe injection paths on managed ODF
 
-This field is a map[string]map[string]string keyed by Ceph daemon section (`osd`, `mon`, `mgr`, …). The OCS-operator builds its base Ceph config, then **merges** user-supplied keys on top — last-writer-wins per key. Confirmed by reading `internal/controller/storagecluster/cephcluster.go::getCephClusterCephConfig` (lines 1574, 1648–1656 in HEAD on 2026-06-04).
+Three mechanisms reach the cluster without the OCS operator reverting them.
 
-Properties:
+**Path A: `StorageCluster.spec.managedResources.cephCluster.cephConfig`.** This field maps a Ceph daemon section (`osd`, `mon`, `mgr`) to key-value settings. The OCS operator builds its base Ceph configuration and merges the user keys on top, so the user value wins for each key. The merge is in `getCephClusterCephConfig` in `internal/controller/storagecluster/cephcluster.go`.
 
-- **Survives operator reconciles** unconditionally. Don't need `reconcileStrategy: ignore`.
-- **Applied live** via Ceph config database — no OSD pod restart required for most settings.
-- **Reversible** — remove the key from StorageCluster, operator re-derives defaults.
-- **Snapshot-friendly** — our `tune-helpers.sh` snapshot pattern can capture and restore this field the same way it does `storageDeviceSets[i].resources`.
+- It survives operator reconciles, so `reconcileStrategy: ignore` is not needed.
+- Ceph applies most settings live through its configuration database, with no OSD pod restart.
+- Removing the key from the StorageCluster restores the defaults.
+- The `tune-helpers.sh` snapshot pattern can capture and restore the field in the same way as `storageDeviceSets[i].resources`.
+- The legacy `rook-config-override` ConfigMap needs `managedResources.cephConfig.reconcileStrategy: ignore` and daemon pod restarts, so Path A is the lower-effort route.
 
-Prefer this path over the legacy `rook-config-override` ConfigMap (which requires `managedResources.cephConfig.reconcileStrategy: ignore` AND daemon pod restarts).
+**Path B: `vm-templates/vm-template.yaml`.** The KubeVirt domain spec changes on the next VM creation. It needs no ODF coordination.
 
-### Path B — `vm-templates/vm-template.yaml` *(KubeVirt domain spec)*
+**Path C: a new StorageClass with changed `parameters` or `mapOptions`.** StorageClass parameters cannot change after creation. A change needs a sibling class such as `ocs-storagecluster-ceph-rbd-tuned`, new PVCs and a new run. It is a separate experiment from Paths A and B.
 
-Changes here take effect on next VM creation. No coordination with ODF needed; this is purely virt-side.
+## Top three candidates by expected effect
 
-### Path C — New StorageClass with revised `parameters` / `mapOptions`
+### 1. KubeVirt `ioThreadsPolicy: auto` and `blockMultiQueue: true`
 
-StorageClass parameters are immutable after creation. Tuning here means creating a sibling SC (e.g. `ocs-storagecluster-ceph-rbd-tuned`), provisioning new PVCs against it, and re-running. More invasive than A or B; treat as a separate experiment.
-
----
-
-## Top 3 candidates, ranked by expected lift on this workload
-
-### 1. KubeVirt `ioThreadsPolicy: auto` + `blockMultiQueue: true` *(client-side, biggest hidden cost)*
-
-**Where:** Path B (VM template edit).
-
-**The mechanism:** the current VM template uses `bus: virtio` for the data disk but does not set `ioThreadsPolicy` or `blockMultiQueue`. By default, KubeVirt runs a single shared QEMU IOThread for all disks per VM, with one virtio-blk queue per device. At 32 VMs × QD=32 that funnels 1024 in-flight requests through 32 single-threaded dispatch paths *before they even reach Ceph*. Red Hat Developer benchmarks (Sep 2024) showed virtio-blk IOPS scaling linearly with IOThread count up to 4. For our 2-vCPU small VMs, `ioThreadsPolicy: auto` gives 2 IOThreads — instant 2× parallelism on the VM-side dispatch.
-
-**Change:**
+Path B. The current VM template uses `bus: virtio` for the data disk and sets neither field. By default KubeVirt runs one shared QEMU IOThread for all disks of a VM, with one virtio-blk queue per device. At 32 VMs and QD 32, 1,024 in-flight requests pass through 32 single-threaded dispatch paths before they reach Ceph. Red Hat Developer benchmarks showed virtio-blk IOPS scaling linearly with IOThread count up to 4. A 2-vCPU VM with `ioThreadsPolicy: auto` gets 2 IOThreads.
 
 ```yaml
 spec:
   template:
     spec:
       domain:
-        ioThreadsPolicy: auto          # add at domain level
+        ioThreadsPolicy: auto          # domain level
         devices:
-          blockMultiQueue: true        # add at devices level
+          blockMultiQueue: true        # devices level
           disks:
             - name: datadisk
               disk:
-                bus: virtio            # unchanged — required for blockMultiQueue
+                bus: virtio            # blockMultiQueue needs virtio
 ```
 
-**Risk:** Low. `auto` pins IOThread away from vCPU threads; with 2 vCPU small VMs, confirm scheduling on the worker.
+- Risk: low. `auto` places the IOThread away from vCPU threads. Confirm the scheduling on the worker.
+- Expected effect: less queueing on the VM side and a shorter write tail before any Ceph change.
+- Reversal: remove the two fields and rebuild the VMs.
 
-**Expected effect:** Reduces VM-side queueing serialization. Should compress the write tail before any Ceph change is even visible.
+### 2. mClock `high_client_ops` and an NVMe-sized BlueStore throttle
 
-**Reversibility:** Trivial — remove the two fields, rebuild VMs.
-
-### 2. mClock `high_client_ops` profile + NVMe-tuned BlueStore throttle *(operator-aware)*
-
-**Where:** Path A (cephConfig under `osd:`).
-
-**The mechanism:** Reef defaults to the mClock scheduler with the `balanced` profile (50/50 reservation between client ops and recovery/scrub). At high client QD, this lets background work cut in front of client I/O — visible as periodic tail-latency spikes. `high_client_ops` shifts the reservation to 60/40 in favor of client ops with weight 2. Paired with `bluestore_throttle_bytes` and `bluestore_throttle_deferred_bytes` at the NVMe-recommended 256 KiB (vs the HDD-shaped Reef default of ~40 MiB), mClock's scheduling window stays shallow enough to actually exert prioritisation.
-
-**Change:**
+Path A. Reef defaults to the mClock scheduler with the `balanced` profile, which splits the reservation 50/50 between client I/O and recovery or scrub work. At high client QD, background work can cut in front of client I/O, which appears as periodic tail-latency spikes. The profile `high_client_ops` shifts the reservation to 60/40 for client operations. The NVMe throttle values `bluestore_throttle_bytes` and `bluestore_throttle_deferred_bytes` at 256 KiB replace the HDD-shaped Reef default of about 40 MiB and keep the mClock scheduling window shallow.
 
 ```yaml
-# StorageCluster.spec.managedResources.cephCluster.cephConfig:
+# StorageCluster.spec.managedResources.cephCluster.cephConfig
 osd:
   osd_mclock_profile: "high_client_ops"
   bluestore_throttle_bytes: "262144"
   bluestore_throttle_deferred_bytes: "262144"
 ```
 
-**Risk:** Medium. Throttle tightening creates back-pressure; bursty workloads may see aggregate throughput dip slightly in exchange for tighter tail. Apply to 1 OSD first via `ceph config set osd.0 ...` to sanity-check.
+- Risk: medium. A tighter throttle creates back-pressure, so bursty workloads can lose some aggregate throughput. Applying to one OSD first with `ceph config set osd.0 ...` gives a check.
+- Expected effect: tighter write p99 with a mild effect on aggregate throughput.
+- Reversal: `ceph config rm` or remove the key from `cephConfig`. Reef re-derives the defaults.
 
-**Expected effect:** Targets the *specific* remaining write-p99 symptom. Mild aggregate-throughput effect, meaningful tail compression.
+### 3. `osd_memory_target`, verified before changing
 
-**Reversibility:** Trivial — `ceph config rm` or remove from `cephConfig`. Reef re-derives defaults.
-
-### 3. `osd_memory_target` — verify before changing *(may already be in effect)*
-
-**Where:** Path A (cephConfig under `osd:`).
-
-**The mechanism:** OCS-operator auto-derives `osd_memory_target` from the OSD pod cgroup limit × `osd_memory_target_cgroup_limit_ratio` (0.8 for `balanced`, 0.6 for `performance`). For our `big-osd` at 24 GiB pod limit, the effective target *should* already be ~19 GiB (vs Reef's 4 GiB default for stock pods). Before adding an explicit override, **verify** it's not already at 19 GiB:
+Path A. The OCS operator derives `osd_memory_target` from the OSD pod cgroup limit multiplied by `osd_memory_target_cgroup_limit_ratio` (0.8 for `balanced`, 0.6 for `performance`). For the `big-osd` pod limit of 24 GiB the target would be about 19 GiB, against the Reef default of 4 GiB. Check the value first:
 
 ```bash
 oc -n openshift-storage exec deploy/rook-ceph-tools -- \
   ceph tell osd.0 config get osd_memory_target
 ```
 
-If the result is near `20000000000`, no action needed — we're already getting the headroom via the cgroup-ratio mechanism. If it's at the Reef default (4 GiB) or otherwise low, set explicitly:
+A value near `20000000000` means the cgroup ratio already applies. The Reef default of 4 GiB means it does not. In that case set it explicitly:
 
 ```yaml
-# StorageCluster.spec.managedResources.cephCluster.cephConfig:
 osd:
-  osd_memory_target: "20000000000"   # 20 GiB; stays under 24 GiB cgroup limit
+  osd_memory_target: "20000000000"   # 20 GB, below the 24 GiB cgroup limit
 ```
 
-**Risk:** Low if the value stays at least 15–20 % under the pod memory limit (avoids OOM under recovery).
+- Risk: low while the value stays 15 to 20 percent under the pod memory limit, which avoids out-of-memory kills during recovery.
+- Expected effect: the ceph.io Reef benchmarks describe it as the most effective BlueStore parameter for NVMe. It lowers read tail latency and raises IOPS on cache-hot data. It gives no extra gain where the cgroup ratio already applies.
 
-**Expected effect:** Documented as the single most impactful BlueStore parameter for NVMe (ceph.io blog, Reef benchmarks). If we're already there via cgroup ratio, no further lift; if not, expect read-tail compression and IOPS lift on cache-hot data.
+The follow-up test found the target at the Reef default of 4 GiB, so the cgroup ratio did not apply on those ROKS workers. See [Test iothreads and Ceph settings on ODF](odf-ceph-tuning-followup-2026-06-06.md).
 
----
+## Adjacent levers
 
-## Adjacent levers worth knowing about
+- **`mapOptions: "krbd:rxbounce,queue_depth=1024"` (Path C).** The kernel RBD driver default queue depth per device is 128. At 32 VMs and QD 32, a shared RBD client queue can clip the depth before Ceph sees it. A queue depth of 1024 removes the ceiling. It needs a sibling StorageClass, new PVCs and a new run.
+- **A fourth worker node.** Eight more OSDs (32 in total) cut the queue depth per OSD by 25 percent at the same density. This is scale-out, not tuning.
+- **Two OSDs per NVMe drive.** A Reef finding (ceph.io, 2023) reports a better p99 on high-density NVMe with enough CPU per OSD, because each OSD queue stays shallower. It re-creates the OSDs, so it fits a dedicated test cluster only.
 
-### `mapOptions: "krbd:rxbounce,queue_depth=1024"` — StorageClass change
+## Levers that do not work on ROKS
 
-**Where:** Path C (new StorageClass).
+- **Multus dual network (separate public and cluster Ceph networks).** The OCS operator schema supports `StorageCluster.spec.network` with Multus selectors. ROKS workers do not expose a secondary NIC to OpenShift. The bonded interface is the only one visible. A dedicated cluster-internal NIC on `bx2d.metal` needs an IBM support ticket.
+- **MachineConfig `kernelArguments` (C-state off, governor performance).** ROKS managed workers have no MachineConfigPool. IBM Cloud owns the worker lifecycle. The `cstate-off` and `big-osd+cstate-off` variants in `TUNE_CONFIGS` have no effect on ROKS. They work on self-managed clusters.
 
-The kernel RBD driver's default per-device queue depth is 128. At 32 VMs × QD=32, if multiple VMs land on the same RBD client queue, the kernel limit clips before Ceph even sees the depth. Raising to 1024 in `mapOptions` removes that ceiling. StorageClasses are immutable, so this requires a sibling SC + new PVCs + re-test. Treat as a separate experiment, not a flip-the-knob change.
+## Settings with no expected effect
 
-### Add a 4th worker node *(scale-out, not tuning)*
-
-Adding 8 more OSDs (32 total) reduces per-OSD queue depth at any given density by 25 %. Single biggest non-tuning lever for the write-tail bottleneck. Worth doing if config sweeps plateau.
-
-### Disk partitioning — 2 OSDs per NVMe
-
-Reef-specific finding (ceph.io 2023): on high-density NVMe with sufficient CPU per OSD, partitioning each NVMe into 2 OSDs improves p99 because the per-OSD queue stays shallower. Invasive (re-creates OSDs); only worth it on a dedicated test cluster, not on a production-ish ROKS that's also serving other workloads.
-
----
-
-## Not feasible on ROKS
-
-### Multus dual-network (split public + cluster Ceph nets)
-
-The OCS-operator schema fully supports `StorageCluster.spec.network` with Multus selectors. **But IBM Cloud ROKS workers do not expose secondary NICs to OCP** — the worker's bonded management/data interface is the only one visible. Provisioning a dedicated cluster-internal NIC on `bx2d.metal` requires an IBM support ticket; it is not a cluster-config knob. **Skip this lever on ROKS.**
-
-### MachineConfig kernelArguments (cstate disable, governor=performance)
-
-No MachineConfigPool exists on ROKS managed workers (worker lifecycle is owned by IBM Cloud, not by MCO). The MachineConfig CRD is registered but no MCP instances are created. `cstate-off` and `big-osd+cstate-off` variants in `TUNE_CONFIGS` are silently inert on ROKS. **Skip on ROKS; available on szocp self-managed clusters.**
-
----
-
-## Don't bother list (saves the next session time)
-
-| Knob | Reason |
+| Setting | Reason |
 |---|---|
-| `bluestore_cache_size_ssd`, `bluestore_cache_kv_ratio`, `bluestore_cache_meta_ratio` | Overridden by `bluestore_cache_autotune` (default on). Tune via `osd_memory_target` instead. |
-| `osd_op_num_shards_ssd`, `osd_op_num_threads_per_shard_ssd` | Already at Reef SSD defaults (8 × 2). Increasing burns CPU without measurable benefit; Ceph mClock docs note fewer shards actually *improve* scheduling accuracy. |
-| `osd_async_recovery_min_cost` | Applies to PG recovery, not client I/O. No evidence of benefit for write-tail. |
-| `rocksdb_cache_size` | Managed by autotune. Tune `osd_memory_target`. |
-| `compressionMode: ...` on `rep3-virt` | 4 KiB random VM data has near-zero entropy headroom; CPU overhead exceeds benefit, hurts p99. |
-| `rbd_cache=true` | librbd user-space setting. Has no effect on our krbd mounter. |
-| `disk.cache: writeback` in KubeVirt | Would hide write latency via host page cache; misleading for benchmarking, no real-world durability improvement. |
-| CephFS-specific tuning (mds heap, mds_cache_memory_limit) | Irrelevant — we benchmark RBD. |
-| `bluestore_prefer_deferred_size_hdd` | HDD-only; OCS-operator already sets to 0 on this cluster. |
+| `bluestore_cache_size_ssd`, `bluestore_cache_kv_ratio`, `bluestore_cache_meta_ratio` | `bluestore_cache_autotune` (on by default) overrides them. Tune `osd_memory_target` instead |
+| `osd_op_num_shards_ssd`, `osd_op_num_threads_per_shard_ssd` | Already at the Reef SSD defaults (8 shards, 2 threads per shard). More burns CPU. The Ceph mClock docs note that fewer shards improve scheduling accuracy |
+| `osd_async_recovery_min_cost` | Applies to PG recovery, not client I/O |
+| `rocksdb_cache_size` | Managed by autotune. Tune `osd_memory_target` |
+| `compressionMode` on `rep3-virt` | 4 KiB random VM data has almost no compressible content. The CPU cost exceeds the gain and hurts p99 |
+| `rbd_cache=true` | A librbd user-space setting. It has no effect on the krbd mounter |
+| `disk.cache: writeback` in KubeVirt | The host page cache hides write latency, which misleads a benchmark |
+| CephFS settings (`mds` heap, `mds_cache_memory_limit`) | The benchmark targets RBD |
+| `bluestore_prefer_deferred_size_hdd` | HDD only. The OCS operator already sets it to 0 on this cluster |
 
----
+## Test plan for the candidates
 
-## Proposed test plan for the follow-up session
+### Phase 0: verify and instrument
 
-This is a brief for the **next** session to execute, not for this one. The next session should re-validate cluster baseline, then run the experiments below in order:
+1. Confirm a clean baseline: `HEALTH_OK`, profile `balanced`, no `storageDeviceSets[0].resources` override and 24 OSDs at 2 CPU and 5Gi.
+2. Run the `osd_memory_target` check from candidate 3 and record the value. It decides whether candidate 3 applies.
 
-### Phase 0 — Verify and instrument
+### Phase 1: VM template change
 
-1. Confirm cluster is at clean baseline (HEALTH_OK, profile=balanced, no `storageDeviceSets[0].resources` override, 24 OSDs on 2/5Gi).
-2. Run the `osd_memory_target` verification (`ceph tell osd.0 config get osd_memory_target`) and record the actual current value. Decides whether candidate #3 is worth pursuing.
+1. Add `ioThreadsPolicy: auto` and `devices.blockMultiQueue: true` to `vm-templates/vm-template.yaml`.
+2. Run the same 32 VMs at QD 32 uncapped against the stored `default` baseline in a new run ID and compare with `06 --compare-tuning`.
+3. The expected result is higher aggregate IOPS and lower write p99 with no Ceph change.
 
-### Phase 1 — VM-template change (no Ceph mutation)
+### Phase 2: mClock and throttle
 
-Single experiment, fastest payback:
+This phase needs the `cephconfig_*` key family in `TUNE_CONFIGS`:
 
-1. Edit `vm-templates/vm-template.yaml` to add `ioThreadsPolicy: auto` and `devices.blockMultiQueue: true`.
-2. Run baseline comparison (same 32 VMs × QD=32 uncapped methodology) against the existing `default` baseline data — should land in a fresh run-id and compare via `06 --compare-tuning`.
-3. Expected: lift on aggregate IOPS and reduction in write p99 *without changing any Ceph config*. If the lift is large, that becomes the new default.
+```bash
+TUNE_CONFIGS[mclock-highclient]='cephconfig_osd_mclock_profile=high_client_ops cephconfig_bluestore_throttle_bytes=262144 cephconfig_bluestore_throttle_deferred_bytes=262144 cstate=on'
+```
 
-### Phase 2 — mClock + throttle (Path A, no VM-template change)
+1. `apply_tuning_config` patches `StorageCluster.spec.managedResources.cephCluster.cephConfig`. `snapshot_cluster_state` captures it and `restore_cluster_state` reverts it.
+2. `ceph config dump` confirms that the override applied live, with no OSD restart.
+3. Run on top of the `big-osd` resources, so the configs are `default`, `big-osd` and `big-osd+mclock-highclient`.
 
-Build a new tune config that uses `cephConfig` overrides instead of `storageDeviceSets[i].resources`. The mechanism needs an extension to `apply_tuning_config` (or a separate apply function) since the current code only patches deviceSets:
+### Phase 3: combine
 
-1. Extend `lib/tune-helpers.sh` with a `cephconfig_*` key family in `TUNE_CONFIGS`:
-   ```bash
-   TUNE_CONFIGS[mclock-highclient]='cephconfig_osd_mclock_profile=high_client_ops cephconfig_bluestore_throttle_bytes=262144 cephconfig_bluestore_throttle_deferred_bytes=262144 cstate=on'
-   ```
-2. `apply_tuning_config` patches `StorageCluster.spec.managedResources.cephCluster.cephConfig`; `snapshot_cluster_state` captures it; `restore_cluster_state` reverts.
-3. Verify with `ceph config dump` that the override applied live (no OSD restart should be needed).
-4. Run on top of the existing `big-osd` resources: configs become `default`, `big-osd`, `big-osd+mclock-highclient`. Three data points reveal whether mClock+throttle adds anything over big-osd alone.
+After Phases 1 and 2 are known individually, test the combined stack of VM template change, `big-osd`, mClock profile and throttle. A sub-additive result is recorded as such. A super-additive result is the headline.
 
-### Phase 3 — Combine and stack-rank
+Out of scope: a StorageClass with `queue_depth=1024`, a fourth worker, and anything under "Levers that do not work on ROKS" or "Settings with no expected effect".
 
-Once phases 1 and 2 are characterised individually, optionally test the combined stack: VM-template change + big-osd resources + mClock profile + throttle. If the lift is sub-additive, document that; if super-additive (interaction effect), that's the headline.
+### Suite changes the plan needs
 
-### Out of scope for the next session
+- Extend `lib/tune-helpers.sh` to parse a `cephconfig_*` key family in `TUNE_CONFIGS`.
+- Add a fourth mutation step to `apply_tuning_config` for `cephConfig`.
+- Capture `cephConfig` in `snapshot_cluster_state` with a jq one-liner, like `deviceset_resources`.
+- Restore it in `restore_cluster_state`: remove the path if the snapshot field was empty, otherwise set it back.
+- Add a helper `wait_for_ceph_config_applied <key> <expected>` that polls `ceph config dump` until the override propagates (about 10 s).
 
-- New StorageClass with `queue_depth=1024` (Path C) — separate experiment with its own provisioning cost.
-- Adding a 4th worker — operator decision, not a tuning sweep.
-- Anything from the "Not feasible on ROKS" or "Don't bother" lists.
+### Open questions
 
----
+1. The current `osd_memory_target`: it decides whether candidate 3 is already in effect.
+2. Whether to stack on `big-osd` (three configs) or on the `default` baseline (two configs). Stacking shows whether the knobs add to the tuned base. The default baseline isolates each knob.
+3. The cluster time budget: each 32-VM sweep takes about 25 minutes for two configs and about 38 minutes for three. The full plan takes about 2 to 3 hours.
 
-## Suite changes the next session will need
+## Next steps
 
-### Minor
+Read [Test iothreads and Ceph settings on ODF](odf-ceph-tuning-followup-2026-06-06.md) for the results of candidates 1, 2 and 3.
 
-- Extend `lib/tune-helpers.sh` to handle a `cephconfig_*` key family in `TUNE_CONFIGS` parsing.
-- `apply_tuning_config`: add a 4th mutation step that patches `StorageCluster.spec.managedResources.cephCluster.cephConfig` based on parsed cephconfig keys.
-- `snapshot_cluster_state`: capture `StorageCluster.spec.managedResources.cephCluster.cephConfig` (jq one-liner, same pattern as `deviceset_resources`).
-- `restore_cluster_state`: restore from snapshot; if the snapshot's field was empty, remove the path; if populated, set it back.
-- New `wait_for_ceph_config_applied <key> <expected>` helper — polls `ceph config dump` until the override propagates (~10 s expected).
+## Where these come from
 
-### Trivial
-
-- VM-template edit (Path B) is a one-time edit, not a sweep-time mutation. The new defaults stay in the file; revert via git if needed.
-
----
-
-## Open questions for the next session
-
-These need resolution at the start of the next session, not during this one:
-
-1. **What's the current `osd_memory_target` on this cluster?** Determines if candidate #3 is already realised via cgroup ratio.
-2. **Do we want to test on top of `big-osd` (3-config matrix) or on the OOB `default` baseline (2-config matrix)?** Stacking on `big-osd` is more interesting (shows whether knobs add to the already-tuned config); on `default` is cleaner per-knob isolation.
-3. **What's the budget for cluster time?** Each 32-VM sweep is ~25 min for 2 configs / ~38 min for 3. The full plan (Phase 1 + Phase 2 + Phase 3 combined) is ~2-3 hours.
-
----
-
-## Artefacts referenced
-
-- [`odf-osd-resource-tuning-2026-06-04.md`](odf-osd-resource-tuning-2026-06-04.md) — the prior experiment's results.
-- [`docs/superpowers/specs/2026-06-03-odf-tune-sweep-design.md`](../superpowers/specs/2026-06-03-odf-tune-sweep-design.md) — original tune-sweep design spec.
-- [`docs/superpowers/plans/archive/2026-06-03-odf-tune-sweep.md`](../superpowers/plans/archive/2026-06-03-odf-tune-sweep.md) — implementation plan.
-- [`lib/tune-helpers.sh`](../../lib/tune-helpers.sh) — what to extend for Phase 2.
-- [`vm-templates/vm-template.yaml`](../../vm-templates/vm-template.yaml) — what to edit for Phase 1.
-
-External (cite when re-running):
-
-- [Ceph mClock Config Reference (Reef)](https://docs.ceph.com/en/reef/rados/configuration/mclock-config-ref/)
-- [Ceph BlueStore Configuration Reference (Reef)](https://docs.ceph.com/en/reef/rados/configuration/bluestore-config-ref/)
-- [Ceph Reef: 1 or 2 OSDs per NVMe? (ceph.io blog)](https://ceph.io/en/news/blog/2023/reef-osds-per-nvme/)
+- [Ceph mClock configuration reference (Reef)](https://docs.ceph.com/en/reef/rados/configuration/mclock-config-ref/)
+- [Ceph BlueStore configuration reference (Reef)](https://docs.ceph.com/en/reef/rados/configuration/bluestore-config-ref/)
+- [Ceph Reef: 1 or 2 OSDs per NVMe (ceph.io blog)](https://ceph.io/en/news/blog/2023/reef-osds-per-nvme/)
 - [Scaling virtio-blk disk I/O with IOThread Virtqueue Mapping (Red Hat Developer)](https://developers.redhat.com/articles/2024/09/05/scaling-virtio-blk-disk-io-iothread-virtqueue-mapping)
-- [OCS-operator `cephcluster.go` source](https://github.com/red-hat-storage/ocs-operator/blob/main/controllers/storagecluster/cephcluster.go) (lines 1560–1666 — confirmed managedResources merge behaviour)
+- [OCS operator `cephcluster.go` source](https://github.com/red-hat-storage/ocs-operator/blob/main/controllers/storagecluster/cephcluster.go)
+- Repository files: `lib/tune-helpers.sh`, `vm-templates/vm-template.yaml`. See `evidence/odf-ceph-tuning-candidates.md`.

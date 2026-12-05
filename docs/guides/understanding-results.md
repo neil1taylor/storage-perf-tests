@@ -12,6 +12,15 @@ This page explains how to read and analyze the test suite output — from raw fi
 - Read the CSV, dashboard, Markdown report and XLSX workbook.
 - Compare results with other runs and with vSAN HCIBench.
 
+![Raw fio JSON files are collected by 05-collect-results.sh into one CSV, which feeds the HTML dashboard, the Markdown report and the XLSX workbook.](images/understanding-results.drawio.svg)
+
+[Download the editable diagram](images/understanding-results.drawio.svg). Bold labels are the results this guide explains; grey labels are the raw input and the script that collects it.
+
+1. The aggregated CSV in the reports folder.
+2. The HTML dashboard.
+3. The Markdown report.
+4. The XLSX workbook.
+
 ## Terms used in this guide
 
 - **fio (Flexible I/O Tester)**: the open-source tool that generates the test I/O and reports IOPS, bandwidth and latency.
@@ -19,6 +28,7 @@ This page explains how to read and analyze the test suite output — from raw fi
 - **Run ID**: the name of one test run, such as `perf-<date>-<time>`. Results and reports are stored under it.
 - **Pool**: a Ceph logical group of data with one protection policy, either replication or erasure coding.
 - **QD (queue depth)**: the number of I/O requests a test keeps in flight at once.
+- **`<RUN_ID>`, `<BASELINE_ID>`, `<CANDIDATE_ID>`**: placeholders for run IDs. Replace each with the ID that your own run printed. The baseline is the run you compare against; the candidate is the run you changed.
 
 ## Result Directory Structure
 
@@ -113,7 +123,7 @@ The CSV can be imported into any spreadsheet, database, or analysis tool.
 The HTML dashboard is an interactive Chart.js-based report. Open it in a browser:
 
 ```bash
-open reports/perf-*-dashboard.html
+open reports/report-<RUN_ID>.html
 ```
 
 ### Filters
@@ -140,7 +150,7 @@ Charts show averages across the filtered data. For the most meaningful compariso
 
 ### Raw Data Table
 
-Below the charts, a table shows up to 500 rows of the filtered data. Scroll through to see individual test results.
+After the charts, a table shows up to 500 rows of the filtered data. Scroll through to see individual test results.
 
 ## Markdown Report
 
@@ -251,7 +261,7 @@ This difference is a real measurement — it reflects the actual performance gap
 When you have two runs to compare (e.g., before and after a tuning change), use:
 
 ```bash
-./06-generate-report.sh --compare perf-20260214-103000 perf-20260215-080000
+./06-generate-report.sh --compare <BASELINE_ID> <CANDIDATE_ID>
 ```
 
 This generates a comparison HTML dashboard in `reports/` that shows:
@@ -321,12 +331,12 @@ To produce comparable results on vSAN, configure HCIBench with these parameters:
 | Block Size | 4K | Also test 64K and 1M for the full matrix |
 | IO Depth (Outstanding IOs) | 32 | Matches `FIO_IODEPTH` |
 | Threads per VMDK | 4 | Matches `FIO_NUMJOBS` |
-| Read/Write % | 100/0, then 0/100 | Run separate read and write tests (our `rand-read` and `rand-write` jobs run sequentially) |
+| Read/Write % | 100/0, then 0/100 | Run separate read and write tests (the suite's `rand-read` and `rand-write` jobs run sequentially) |
 | Working Set Size | 4G per VMDK | Matches `FIO_TEST_FILE_SIZE`. HCIBench default is the full VMDK; use a smaller working set for a closer match |
 | Duration | 120 seconds | Matches `FIO_RUNTIME` |
 | Warm-Up Time | 10 seconds | Matches `FIO_RAMP_TIME`. HCIBench default is 300s; shorter is fine for NVMe-backed storage |
 | Number of VMs | 1, 5, or 10 | Match the concurrency level you want to compare |
-| VMDKs per VM | 1 | Our VMs have a single data PVC |
+| VMDKs per VM | 1 | The suite's VMs have a single data PVC |
 | IO Pattern | Random | |
 
 #### For `mixed-70-30` profile comparison
@@ -338,7 +348,7 @@ To produce comparable results on vSAN, configure HCIBench with these parameters:
 | Threads per VMDK | 4 |
 | Read/Write % | 70/30 |
 | IO Pattern | Random |
-| Other settings | Same as above |
+| Other settings | Same for both |
 
 #### For `db-oltp` profile comparison
 
@@ -353,30 +363,35 @@ The db-oltp profile uses fixed block sizes per job section, so compare each sect
 
 ### Parameters That Affect Comparability
 
-| Parameter | Impact | Recommendation |
+| Parameter | Impact | What to use |
 |-----------|--------|----------------|
-| **IO depth** | Higher depth = higher IOPS but higher latency. Must match exactly. | Use 32 (our default) |
-| **Threads (numjobs)** | More threads = more parallel I/O. Must match. | Use 4 (our default) |
+| **IO depth** | Higher depth = higher IOPS but higher latency. Must match exactly. | Use 32 (the suite's default) |
+| **Threads (numjobs)** | More threads = more parallel I/O. Must match. | Use 4 (the suite's default) |
 | **Block size** | Determines whether you're measuring IOPS (4k) or throughput (1M). Must match. | Test all three: 4k, 64k, 1M |
-| **Read/write ratio** | Must match the specific profile being compared. | See profile tables above |
-| **Working set size** | Larger working set may exceed storage cache, lowering performance. Our default is 4G per VM. | Use 4G for apples-to-apples. HCIBench's default (full VMDK) exercises more address space but may show lower numbers if data spills out of cache |
+| **Read/write ratio** | Must match the specific profile being compared. | See the profile tables in this section |
+| **Working set size** | Larger working set may exceed storage cache, lowering performance. The suite's default is 4G per VM. | Use 4G for apples-to-apples. HCIBench's default (full VMDK) exercises more address space but may show lower numbers if data spills out of cache |
 | **Warm-up / ramp time** | HCIBench defaults to 300s; ours is 10s. Longer warm-up ensures steady state but shouldn't change results much on NVMe/SSD storage. | 10-30s is sufficient for flash; use 300s if testing hybrid (SSD + HDD) vSAN |
-| **Number of VMs** | HCIBench often uses many VMs to saturate the cluster. Our suite uses 1, 5, or 10 to measure per-workload performance. | Match the concurrency level, not the total VM count |
+| **Number of VMs** | HCIBench often uses many VMs to saturate the cluster. The suite uses 1, 5, or 10 to measure per-workload performance. | Match the concurrency level, not the total VM count |
 | **`direct=1`** | Bypasses OS page cache. Both tools default to this. | Ensure "Use O_DIRECT" is enabled in HCIBench |
 
 ### Reading the Comparison
 
 When comparing results:
 
-- **Compare per-VM numbers, not aggregates.** If HCIBench ran 16 VMs and reports 200k aggregate IOPS, that's 12.5k IOPS per VM. Compare that to our concurrency=1 result for the equivalent profile and block size.
+- **Compare per-VM numbers, not aggregates.** If HCIBench ran 16 VMs and reports 200k aggregate IOPS, that's 12.5k IOPS per VM. Compare that to the suite's concurrency=1 result for the equivalent profile and block size.
 - **Match the RAID policy to the Ceph pool.** vSAN RAID-1 FTT=1 → compare with `rep2`. vSAN RAID-5 FTT=1 → compare with `ec-2-1`. See the [vSAN comparison table](../concepts/ceph-and-odf.md#vmware-vsan-comparison).
 - **Account for hardware differences.** vSAN on NVMe bare metal vs ODF on NVMe bare metal is the fairest comparison. If the vSAN cluster uses SAS SSD or hybrid (SSD cache + HDD capacity), performance will differ regardless of the software layer.
 - **Use the same metrics.** Compare read IOPS to read IOPS, p99 latency to p99 latency. Both tools report all standard fio metrics.
 
-## Next Steps
+## Next steps
 
 - [Latency Patterns](latency-patterns.md) — Read/write asymmetry, Ceph vs NFS vs EC tradeoffs
 - [fio Profiles Reference](../architecture/fio-profiles-reference.md) — What each profile measures
 - [fio Benchmarking](../concepts/fio-benchmarking.md) — Understanding the metrics
 - [Ceph Pool / vSAN Policy Mapping](../concepts/ceph-and-odf.md#vmware-vsan-comparison) — Which pool to compare against which vSAN policy
 - [Troubleshooting](troubleshooting.md) — When results look wrong
+
+## Where these come from
+
+- fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
+- The report formats are produced by `05-collect-results.sh` and `06-generate-report.sh` in this repository.

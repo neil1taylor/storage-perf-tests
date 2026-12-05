@@ -6,6 +6,26 @@ Learn the Kubernetes objects the test suite relies on: clusters, nodes, pods, na
 
 This page covers the fundamental Kubernetes concepts you need to understand before working with this test suite. If you're already comfortable with Kubernetes, skip ahead to [OpenShift Overview](openshift-overview.md) or [Storage in Kubernetes](storage-in-kubernetes.md).
 
+![A control plane managing two worker nodes, each running a pod, with both pods in the vm-perf-test namespace.](images/kubernetes-basics.drawio.svg)
+
+[Download the editable diagram](images/kubernetes-basics.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. Control plane API server
+2. Worker node 1
+3. Worker node 2
+4. Pod
+5. Pod
+6. Namespace vm-perf-test
+
+## Terms used in this page
+
+- **Cluster**: A control plane plus worker nodes that run containers and VMs.
+- **Node**: One machine in the cluster. Worker nodes run pods.
+- **Pod**: The smallest unit Kubernetes runs: one or more containers that share a network and storage. A KubeVirt VM runs inside a pod.
+- **Namespace**: A named scope that groups resources and keeps them apart from other workloads. The suite uses `vm-perf-test`.
+- **Label**: A key and value attached to a resource. The suite labels every resource so it can find and delete them together.
+- **Manifest**: A YAML file that describes a resource for Kubernetes to create.
+
 ## What Is Kubernetes?
 
 Kubernetes (often abbreviated as K8s) is an open-source platform for automating the deployment, scaling, and management of containerized applications. Think of it as an operating system for a cluster of machines — you tell Kubernetes what you want to run, and it figures out where and how to run it.
@@ -45,7 +65,7 @@ This project labels all test resources for easy identification and cleanup:
 ```yaml
 labels:
   app: vm-perf-test
-  perf-test/run-id: perf-20260214-103000
+  perf-test/run-id: perf-YYYYMMDD-HHMMSS
   perf-test/storage-pool: rep3
   perf-test/vm-size: small
   perf-test/pvc-size: 50Gi
@@ -106,7 +126,15 @@ The test suite creates and manages Kubernetes resources programmatically:
 
 All of this happens through shell scripts that render YAML templates and apply them with `oc apply`.
 
-## Next Steps
+## Next steps
 
 - [OpenShift Overview](openshift-overview.md) — How OpenShift extends Kubernetes
 - [Storage in Kubernetes](storage-in-kubernetes.md) — PVs, PVCs, and StorageClasses in detail
+
+## Where these come from
+
+- [Kubernetes: components](https://kubernetes.io/docs/concepts/overview/components/)
+- [Kubernetes: pods](https://kubernetes.io/docs/concepts/workloads/pods/)
+- [Kubernetes: namespaces](https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/)
+- [Kubernetes: labels and selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)
+- Repository files: `00-config.sh` (`TEST_NAMESPACE`), `lib/vm-helpers.sh`

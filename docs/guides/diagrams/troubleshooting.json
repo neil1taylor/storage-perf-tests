@@ -1,0 +1,118 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Where each failure shows up",
+ "legend": [
+  "Bold: stages of a run that this guide covers",
+  "1  Startup",
+  "2  Storage pools",
+  "3  PVCs",
+  "4  VM boot",
+  "5  SSH",
+  "6  fio",
+  "7  Reports"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "a",
+   "icon": "User",
+   "label": "Startup\nlogin and context",
+   "x": 72,
+   "y": 300,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "b",
+   "icon": "ODFCluster",
+   "label": "Storage pools\nCephBlockPool, SC",
+   "x": 237,
+   "y": 300,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "c",
+   "icon": "BlockVolume",
+   "label": "PVCs\nbinding",
+   "x": 402,
+   "y": 300,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "d",
+   "icon": "KubeVirtVM",
+   "label": "VM boot\nvirt-launcher",
+   "x": 567,
+   "y": 300,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "e",
+   "icon": "Key",
+   "label": "SSH\nto the VM",
+   "x": 732,
+   "y": 300,
+   "new": true,
+   "callout": 5
+  },
+  {
+   "id": "f",
+   "icon": "Code",
+   "label": "fio service\nand timeouts",
+   "x": 897,
+   "y": 300,
+   "new": true,
+   "callout": 6
+  },
+  {
+   "id": "g",
+   "icon": "FileStorage",
+   "label": "Report\ngeneration",
+   "x": 1062,
+   "y": 300,
+   "new": true,
+   "callout": 7
+  }
+ ],
+ "edges": [
+  {
+   "from": "a",
+   "to": "b"
+  },
+  {
+   "from": "b",
+   "to": "c"
+  },
+  {
+   "from": "c",
+   "to": "d"
+  },
+  {
+   "from": "d",
+   "to": "e"
+  },
+  {
+   "from": "e",
+   "to": "f"
+  },
+  {
+   "from": "f",
+   "to": "g"
+  }
+ ],
+ "frames": [
+  {
+   "id": "fr",
+   "type": "cloud",
+   "label": "Stages of a test run, left to right",
+   "x": 40,
+   "y": 230,
+   "w": 1162,
+   "h": 200
+  }
+ ]
+}

@@ -12,12 +12,20 @@ This guide walks through the end-to-end workflow for comparing two test runs sid
 - Read the delta table and its colour coding.
 - Know which runs are safe to compare.
 
+![The baseline run CSV and the candidate run CSV both feed 06-generate-report.sh with the compare option, which writes one HTML comparison report.](images/comparing-runs.drawio.svg)
+
+[Download the editable diagram](images/comparing-runs.drawio.svg). Bold labels are made in this guide; grey labels already exist from your two test runs.
+
+1. The comparison script reads both CSV files and joins their tests.
+2. The HTML report holds the percentage change for each metric.
+
 ## Terms used in this guide
 
 - **Run ID**: the name of one test run, such as `perf-<date>-<time>`. Results and reports are stored under it.
 - **fio (Flexible I/O Tester)**: the open-source tool that generates the test I/O and reports IOPS, bandwidth and latency.
 - **IOPS**: input/output operations per second, the count of reads and writes a storage system completes each second.
 - **Pool**: a Ceph logical group of data with one protection policy, either replication or erasure coding.
+- **`<RUN_ID>`, `<BASELINE_ID>`, `<CANDIDATE_ID>`**: placeholders for run IDs. Replace each with the ID that your own run printed. The baseline is the run you compare against; the candidate is the run you changed.
 
 ## Before you begin
 
@@ -33,9 +41,9 @@ Comparison reports are useful whenever you want to measure the impact of a chang
 - **Topology changes** — Testing the same pools on a bare metal vs VSI cluster
 - **Ceph tuning** — Evaluating PG count, `targetSizeRatio`, or pool parameter changes
 
-## Before you begin
+## What the report needs
 
-Before generating a comparison report, ensure:
+Check these three things before you generate a comparison report:
 
 1. **Both runs have completed result collection.** Each run needs a CSV file at `reports/results-<run-id>.csv`. This is produced by `05-collect-results.sh` (or automatically by `run-all.sh`).
 
@@ -52,14 +60,14 @@ ls reports/results-*.csv
 The output shows entries like:
 
 ```
-reports/results-perf-20260210-100000.csv
-reports/results-perf-20260215-120000.csv
+reports/results-<BASELINE_ID>.csv
+reports/results-<CANDIDATE_ID>.csv
 ```
 
 ## Step 1: Generate the Comparison Report
 
 ```bash
-./06-generate-report.sh --compare perf-20260210-100000 perf-20260215-120000
+./06-generate-report.sh --compare <BASELINE_ID> <CANDIDATE_ID>
 ```
 
 The first argument is the **baseline** run (the "before"), and the second is the **candidate** run (the "after"). Deltas are calculated as `(candidate - baseline) / baseline × 100%`.
@@ -68,17 +76,17 @@ Expected output:
 
 ```
 [INFO] === Generating Comparison Report ===
-[INFO] Generating comparison report: reports/compare-perf-20260210-100000-vs-perf-20260215-120000.html
-[INFO] Comparison report generated: reports/compare-perf-20260210-100000-vs-perf-20260215-120000.html
+[INFO] Generating comparison report: reports/compare-<BASELINE_ID>-vs-<CANDIDATE_ID>.html
+[INFO] Comparison report generated: reports/compare-<BASELINE_ID>-vs-<CANDIDATE_ID>.html
 [INFO]
 [INFO] === Comparison Report Generated ===
-[INFO]   HTML: reports/compare-perf-20260210-100000-vs-perf-20260215-120000.html
+[INFO]   HTML: reports/compare-<BASELINE_ID>-vs-<CANDIDATE_ID>.html
 ```
 
 ## Step 2: Open the Report
 
 ```bash
-open reports/compare-perf-20260210-100000-vs-perf-20260215-120000.html
+open reports/compare-<BASELINE_ID>-vs-<CANDIDATE_ID>.html
 ```
 
 The report is a self-contained HTML file with no external dependencies — all CSS and JavaScript are inline. It can be shared, archived, or viewed offline.
@@ -102,7 +110,7 @@ The 1% threshold for "unchanged" helps filter out normal run-to-run variance.
 
 ### Filter Dropdowns
 
-Below the summary, interactive dropdowns let you filter the table by:
+After the summary bar, interactive dropdowns let you filter the table by:
 - Storage pool
 - VM size
 - PVC size
@@ -184,7 +192,7 @@ Test the impact of adding VM-optimized RBD image features:
 ```bash
 # Baseline: run tests with current StorageClass
 ./run-all.sh --quick
-# Note the run ID from output, e.g., perf-20260214-103000
+# Note the run ID from output, e.g., <BASELINE_ID>
 
 # Make the change: recreate StorageClass with new imageFeatures
 oc delete sc perf-test-sc-rep2
@@ -192,10 +200,10 @@ oc delete sc perf-test-sc-rep2
 
 # Candidate: re-run with the same flags
 ./run-all.sh --quick --skip-setup
-# Note the run ID, e.g., perf-20260215-080000
+# Note the run ID, e.g., <CANDIDATE_ID>
 
 # Compare
-./06-generate-report.sh --compare perf-20260214-103000 perf-20260215-080000
+./06-generate-report.sh --compare <BASELINE_ID> <CANDIDATE_ID>
 ```
 
 ### Firmware Update
@@ -205,16 +213,16 @@ Before/after comparison across a maintenance window:
 ```bash
 # Before firmware update
 ./run-all.sh --rank
-# Run ID: perf-20260210-100000
+# Run ID: <BASELINE_ID>
 
 # ... apply firmware update, reboot nodes ...
 
 # After firmware update
 ./run-all.sh --rank --skip-setup
-# Run ID: perf-20260212-090000
+# Run ID: <CANDIDATE_ID>
 
 # Compare
-./06-generate-report.sh --compare perf-20260210-100000 perf-20260212-090000
+./06-generate-report.sh --compare <BASELINE_ID> <CANDIDATE_ID>
 ```
 
 ### Cluster Topology Comparison
@@ -224,15 +232,15 @@ Compare the same pools on two different clusters by copying the CSV:
 ```bash
 # On cluster A (3x bare metal):
 ./run-all.sh --quick
-scp reports/results-perf-20260210-100000.csv user@workstation:/tmp/
+scp reports/results-<BASELINE_ID>.csv user@workstation:/tmp/
 
 # On cluster B (6x bare metal):
 ./run-all.sh --quick
-scp reports/results-perf-20260215-120000.csv user@workstation:/tmp/
+scp reports/results-<CANDIDATE_ID>.csv user@workstation:/tmp/
 
 # On workstation: copy both CSVs into the same reports/ directory
-cp /tmp/results-perf-2026021*.csv reports/
-./06-generate-report.sh --compare perf-20260210-100000 perf-20260215-120000
+cp /tmp/results-*.csv reports/
+./06-generate-report.sh --compare <BASELINE_ID> <CANDIDATE_ID>
 ```
 
 ## Limitations
@@ -242,8 +250,13 @@ cp /tmp/results-perf-2026021*.csv reports/
 - **No statistical significance** — The report shows raw deltas without confidence intervals. Run-to-run variance of ±1-3% is normal for storage benchmarks; treat small deltas with caution.
 - **Averaged multi-job results** — When multiple fio jobs exist per test key, values are averaged. This may mask per-VM variance in high-concurrency tests.
 
-## Next Steps
+## Next steps
 
 - [Understanding Results](understanding-results.md) — How to read the standard performance reports
 - [Running Tests](running-tests.md) — Step-by-step test execution walkthrough
 - [Troubleshooting](troubleshooting.md) — Common failures and how to fix them
+
+## Where these come from
+
+- The comparison logic is in `06-generate-report.sh` in this repository (the `--compare` option). It has no vendor documentation.
+- fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)

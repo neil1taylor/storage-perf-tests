@@ -8,6 +8,14 @@ This guide covers the hardware constraints, storage tier specifications, and siz
 
 Understanding these layers is essential for interpreting benchmark results and for sizing the cluster correctly so that you measure storage performance rather than infrastructure bottlenecks.
 
+![A test VM on a VSI worker reaches storage three ways: ODF Ceph RBD over two to three network hops, IBM Cloud Block CSI over one hop, and IBM Cloud File CSI over NFS in one hop.](images/vsi-storage-testing-guide.drawio.svg)
+
+[Download the editable diagram](images/vsi-storage-testing-guide.drawio.svg). Bold labels are the three backends a VSI cluster can test; the grey label is the test VM.
+
+1. ODF Ceph RBD on IBM Cloud Block volumes, replicated over the VPC network.
+2. IBM Cloud Block volume attached directly.
+3. IBM Cloud File share, 500 to 3,000 IOPS per share.
+
 ## Terms used in this guide
 
 - **VSI (virtual server instance)**: an IBM Cloud virtual machine. Some ROKS clusters use VSIs as workers instead of bare metal servers.
@@ -64,7 +72,7 @@ For storage performance testing, consider adjusting the split toward storage. Ho
 - **Storage allocation (25%):** IBM Cloud Block volumes — both direct Block CSI PVCs and ODF OSD backing volumes (iSCSI/NVMe-oF attach)
 - **Network allocation (75%):** ODF Ceph replication traffic between OSDs, and **all NFS traffic** from IBM Cloud File CSI
 
-Reducing network bandwidth below what Ceph needs for replication or what NFS needs for File CSI tests is counterproductive.
+Reducing network bandwidth to less than Ceph needs for replication or what NFS needs for File CSI tests is counterproductive.
 
 ### The ODF Replication Bandwidth Multiplier
 
@@ -135,7 +143,7 @@ For ODF pools, the PVC size presented to the VM matters less because IOPS comes 
 
 When deploying ODF on a VSI-based ROKS cluster, three OSD configuration parameters and one resource profile determine the performance envelope of the entire Ceph cluster.
 
-### `osdStorageClassName`
+## ODF add-on parameter `osdStorageClassName`
 
 **Default:** `ibmc-vpc-block-metro-10iops-tier`
 
@@ -149,7 +157,7 @@ The IBM Cloud Block CSI StorageClass used to provision the backing volumes for C
 
 The `-metro-` variants use `WaitForFirstConsumer` volume binding mode, which is required for multi-zone clusters and used even for single-zone. The non-metro variants use `Immediate` binding.
 
-### `osdSize`
+## ODF add-on parameter `osdSize`
 
 **Default:** `512Gi`
 
@@ -167,7 +175,7 @@ Since IOPS scales with volume size on tiered profiles, larger OSDs provide more 
 
 For performance testing, **1 TiB or larger** is used on the 10iops-tier to get 10,000+ IOPS per OSD.
 
-### `numOfOsd`
+## ODF add-on parameter `numOfOsd`
 
 **Default:** `1`
 
@@ -181,11 +189,11 @@ The number of OSD disks per worker node. More OSDs increase aggregate IOPS and t
 
 Usable capacity after replication: divide by the replication factor (3 for rep3, 2 for rep2). With rep3 and numOfOsd=1 at 1 TiB each, usable capacity is 1 TiB.
 
-### Scaling ODF on VSI: More OSDs per Node vs More Nodes
+## Scaling ODF on VSI: More OSDs per Node vs More Nodes
 
 When you need more aggregate IOPS or throughput from ODF, there are two scaling axes: increase `numOfOsd` (more OSD volumes per existing worker) or add more worker nodes. Each approach has different cost, bandwidth, and failure-domain implications.
 
-#### More OSDs per node (increase `numOfOsd`)
+### More OSDs per node (increase `numOfOsd`)
 
 Each additional OSD is a separate IBM Cloud Block volume with its own IOPS budget from the tier. Two 1 TiB OSDs on the 10iops-tier give 20,480 IOPS per node — double the single-OSD case. However, **all OSDs on a node share the same storage bandwidth allocation**. On a `bx2-32x128` with 16 Gbps (2 GB/s) storage bandwidth:
 
@@ -202,7 +210,7 @@ For **sequential throughput workloads** (large block sizes), node bandwidth beco
 **Pros:** Cheap (just an additional Block volume, not a full VSI), no additional node overhead, simple add-on parameter change.
 **Cons:** Shared bandwidth ceiling, no additional failure domains, more OSD CPU/memory overhead on the same node.
 
-#### More nodes (add worker nodes to the cluster)
+### More nodes (add worker nodes to the cluster)
 
 Each additional worker brings its own independent bandwidth allocation, CPU, memory, and failure domain. Adding a 4th `bx2-32x128` node gives an additional 16 Gbps of storage bandwidth and 10,240 IOPS (with 1 TiB OSD on 10iops-tier):
 
@@ -217,9 +225,9 @@ Both IOPS and bandwidth scale linearly with node count. More nodes also enable E
 **Pros:** Linear scaling of both IOPS and bandwidth, additional failure domains, more CPU/memory for test VMs, enables larger EC pool configurations.
 **Cons:** Significantly more expensive (full VSI instance cost per node), additional ODF daemon overhead per node, longer cluster provisioning time.
 
-#### Decision Guide
+### Decision Guide
 
-| Workload | Recommendation | Why |
+| Workload | Setting | Why |
 |----------|---------------|-----|
 | Random 4K–16K IOPS (databases, OLTP) | More OSDs per node first | IOPS scales with OSD count; small I/Os don't saturate node bandwidth |
 | Sequential throughput (streaming, backup) | More nodes | Node bandwidth is the ceiling; more OSDs don't help once the pipe is full |
@@ -227,9 +235,9 @@ Both IOPS and bandwidth scale linearly with node count. More nodes also enable E
 | High concurrency (10+ VMs) | More nodes | Need CPU/memory headroom for VMs, not just storage bandwidth |
 | EC pools (ec-2-2, ec-4-2) | More nodes (required) | EC requires k+m unique failure domains (host-level) |
 
-**Practical example:** On 3× `bx2-32x128` with `numOfOsd=1` and 1 TiB OSDs on 10iops-tier, you have 30,720 aggregate IOPS and 48 Gbps total storage bandwidth. If your random I/O benchmarks show headroom (IOPS below 30K), increasing to `numOfOsd=2` doubles IOPS to 61,440 for the cost of 3 additional Block volumes (~$0.10/GiB/month). If your sequential benchmarks are hitting the 16 Gbps per-node ceiling, adding a 4th worker is the only way to increase throughput — more OSDs on the same node won't help.
+**Practical example:** On 3× `bx2-32x128` with `numOfOsd=1` and 1 TiB OSDs on 10iops-tier, you have 30,720 aggregate IOPS and 48 Gbps total storage bandwidth. If your random I/O benchmarks show headroom (IOPS under 30K), increasing to `numOfOsd=2` doubles IOPS to 61,440 for the cost of 3 additional Block volumes (~$0.10/GiB/month). If your sequential benchmarks are hitting the 16 Gbps per-node ceiling, adding a 4th worker is the only way to increase throughput — more OSDs on the same node won't help.
 
-### `resourceProfile`
+## `resourceProfile`
 
 **Default:** `balanced` (on ROKS), **used for perf testing:** `performance`
 
@@ -243,7 +251,7 @@ The ODF/Rook operator resource allocation profile controls CPU and memory reserv
 
 Source: [Red Hat ODF Planning Guide, Table 7.7](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation/4.17/html/planning_your_deployment/infrastructure-requirements_rhodf)
 
-**Scaling with OSD count:** The table above shows the **base resource requirements** from Red Hat's ODF Planning Guide (Table 7.7). Actual requirements scale with the number of OSD daemons on your cluster. The ODF "Configure Performance" screen in the OpenShift web console computes and displays the real values for your specific cluster configuration.
+**Scaling with OSD count:** The ODF resource table shows the **base resource requirements** from Red Hat's ODF Planning Guide (Table 7.7). Actual requirements scale with the number of OSD daemons on your cluster. The ODF "Configure Performance" screen in the OpenShift web console computes and displays the real values for your specific cluster configuration.
 
 On bare metal clusters with multiple NVMe drives per node, the computed requirements are significantly higher than the baseline because each NVMe drive runs its own OSD daemon. For example, on a 3-node bare metal cluster with 8 NVMe drives per node (24 OSDs total, 96 CPUs per node):
 
@@ -257,7 +265,7 @@ On VSI clusters with `numOfOsd=1` (3 OSDs total), the values are close to the Ta
 
 **Worker node sizing implication:** With the Performance profile, each of the 3 workers needs approximately 15 CPU and 32 GiB just for ODF daemons, before any VMs or system overhead. A `bx2-16x64` is marginal (the CPU doesn't fit); `bx2-32x128` or `bx3d-24x120` provides real headroom for concurrent test VMs. On bare metal clusters, performance mode can consume 39+ CPUs per node — ensure your workers have sufficient capacity.
 
-### Other Notable Add-on Parameters
+## Other Notable Add-on Parameters
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
@@ -305,7 +313,7 @@ fio → VM virtio disk → QEMU (file I/O on disk.img)
   → NFS client (kernel) → VPC network → IBM Cloud File service (managed NFS)
 ```
 
-Unlike the block-mode I/O paths above, File CSI PVCs use `volumeMode: Filesystem`. This introduces a **file-on-filesystem indirection** layer that block-mode PVCs don't have:
+Unlike the ODF and Block CSI I/O paths, File CSI PVCs use `volumeMode: Filesystem`. This introduces a **file-on-filesystem indirection** layer that block-mode PVCs don't have:
 
 1. **NFS mount chain:** The CSI node plugin mounts the IBM Cloud NFS share onto the node's filesystem. CRI-O then bind-mounts that same mount point into the virt-launcher pod's namespace. There is **one NFS mount** on the node — the pod doesn't create a second independent mount.
 2. **disk.img indirection:** Inside the NFS-mounted directory, KubeVirt stores the VM's virtual disk as a raw `disk.img` file. QEMU opens this file and presents it to the guest as a virtio block device. Every guest I/O traverses: QEMU (translates guest block offset to file offset in `disk.img`) → host VFS/NFS client → VPC network → IBM Cloud File service.
@@ -315,7 +323,7 @@ This extra indirection is one reason NFS-backed VMs tend to show higher latency 
 
 **Network hops:** 1 (pod→NFS server)
 **IOPS determined by:** StorageClass IOPS tier (500, 1,000, or 3,000 IOPS), independent of PVC size. Single-client cap is 48,000 IOPS regardless of provisioned IOPS.
-**Throughput formula:** IOPS × 256 KB, capped at 8,192 Mbps (1,024 MB/s). A 3,000-IOPS share maxes out at 768 MB/s theoretical — but only achievable with I/O sizes ≥256 KB and sufficient parallelism (see NFS transfer limit below).
+**Throughput formula:** IOPS × 256 KB, capped at 8,192 Mbps (1,024 MB/s). A 3,000-IOPS share maxes out at 768 MB/s theoretical — but only achievable with I/O sizes ≥256 KB and sufficient parallelism (see the 64 KB NFS transfer limit in this section).
 **Latency:** Moderate — NFS protocol + file-on-filesystem indirection add overhead vs block protocols
 
 **Bandwidth path (VSI):** NFS traffic uses the worker node's **network bandwidth allocation (75% default)**, not the storage bandwidth allocation (25%) that VPC Block volumes use. This means File CSI I/O competes with pod networking and ODF Ceph replication traffic, but does not compete with IBM Cloud Block CSI I/O. On a `bx2-32x128` with the default 75/25 split, File CSI shares the 48 Gbps network slice while Block CSI and ODF OSD volumes use the 16 Gbps storage slice.
@@ -354,7 +362,7 @@ Notes:
 - Storage bandwidth is the real constraint for sequential throughput workloads: 8 Gbps ≈ 1 GB/s theoretical max, minus ODF replication overhead.
 - With the ODF **Balanced** profile (10 CPU, 24 GiB per node), `bx2-16x64` becomes viable for running VMs but remains bandwidth-constrained at 8 Gbps storage.
 
-### Recommendations by Use Case
+### Settings by Use Case
 
 Standard test matrix (concurrency up to 5):
 - Worker profile: `bx2-32x128` or `bx3d-32x160`
@@ -363,7 +371,7 @@ Standard test matrix (concurrency up to 5):
 
 High concurrency testing (concurrency=10):
 - Worker profile: `bx2-48x192` or `bx3d-48x240`
-- ODF: Same as above, consider `numOfOsd=2` for more aggregate IOPS
+- ODF: Same as the Block CSI rule, consider `numOfOsd=2` for more aggregate IOPS
 - Provides 31 CPU / 156+ GiB headroom per node
 
 ### Guest VM (fio Runner) Sizing
@@ -397,11 +405,11 @@ resourceProfile: performance                            # Full Ceph resource all
 
 With these settings on a 3-worker cluster: 3 OSDs × 10,240 IOPS = 30,720 aggregate IOPS, 3 TiB raw capacity (1 TiB usable with rep3).
 
-## Enterprise Deployment Recommendations
+## Enterprise Deployment Settings
 
-The sections above cover individual parameters and their tradeoffs. This section consolidates that into prescriptive configurations for enterprise clusters running ODF with OpenShift Virtualization on VSI.
+The earlier sections cover individual parameters and their tradeoffs. This section consolidates that into prescriptive configurations for enterprise clusters running ODF with OpenShift Virtualization on VSI.
 
-### Recommended Configurations
+### Configurations by Cluster Size
 
 | Tier | Workers | Profile | OSDs | OSD Size | Resource Profile | Aggregate IOPS | Storage BW | Pool Coverage |
 |------|---------|---------|------|----------|-----------------|----------------|------------|---------------|
@@ -413,7 +421,7 @@ The sections above cover individual parameters and their tradeoffs. This section
 
 ### Worker Count and Pool Coverage
 
-EC pools require k+m unique failure domains (`failureDomain: host`). The table below shows which pool configurations are available at each cluster size:
+EC pools require k+m unique failure domains (`failureDomain: host`). The next table shows which pool configurations are available at each cluster size:
 
 | Pool | Type | Min Workers | 3 Workers | 4 Workers | 6 Workers |
 |------|------|-------------|-----------|-----------|-----------|
@@ -449,7 +457,7 @@ At 32 vCPU, `bx3d-32x160` and `bx2-32x128` have the same 64 Gbps network bandwid
 
 - **Need more random IOPS?** Increase `numOfOsd` first — cheaper than adding nodes and each OSD has its own IOPS budget from the block tier.
 - **Need more sequential throughput?** Add worker nodes — each node brings independent bandwidth. More OSDs on the same node share the same pipe.
-- **Need EC pool coverage?** Add nodes to meet the k+m failure domain requirement (see table above).
+- **Need EC pool coverage?** Add nodes to meet the k+m failure domain requirement (see the pool configuration table).
 - **Need more VM capacity?** Add nodes for CPU/memory headroom, or move to 48-vCPU profiles for more resources per node.
 
 For the full decision framework, see [Scaling ODF on VSI: More OSDs per Node vs More Nodes](#scaling-odf-on-vsi-more-osds-per-node-vs-more-nodes).
@@ -486,7 +494,7 @@ Many of these StorageClasses are functionally identical for I/O performance:
 - `-retain-` vs delete: Only differs in reclaim policy, not I/O behavior
 - `-odf-` variants: Identical tier but tagged for ODF consumption
 
-The test suite's `BLOCK_CSI_DEDUP=true` (default) filters out `-metro-` and `-retain-` variants, testing only the base SC per tier. Set `BLOCK_CSI_DEDUP=false` for multi-zone clusters where metro topology may affect latency.
+The test suite's `BLOCK_CSI_DEDUP=true` (the default on single-zone clusters) filters out `-metro-` and `-retain-` variants, testing only the base SC per tier. Set `BLOCK_CSI_DEDUP=false` for multi-zone clusters where metro topology may affect latency.
 
 ## Summary: What Limits Performance on VSI
 
@@ -509,7 +517,13 @@ When interpreting benchmark results from VSI clusters, check these constraints i
 4. **Node network bandwidth** — NFS uses the network allocation (75% default), not the storage allocation. Competes with pod networking and ODF replication traffic.
 5. **File-on-filesystem indirection** — QEMU → `disk.img` → NFS adds latency vs block-mode PVCs. See [How Storage Reaches the VM](../concepts/openshift-virtualization.md#how-storage-reaches-the-vm).
 
-## References
+## Next steps
+
+- [Run the storage performance test suite on ROKS](running-tests.md) runs the suite on the cluster that you sized here.
+- [Look up every 00-config.sh setting for the test suite](configuration-reference.md) lists the Block CSI and ODF settings.
+- [Tune ODF performance for ROKS and OpenShift Virtualization](odf-performance-best-practices.md) covers the ODF settings.
+
+## Where these come from
 
 - [IBM Cloud VSI Bandwidth Profiles](https://cloud.ibm.com/docs/vpc?topic=vpc-profiles)
 - [IBM Cloud Bandwidth Allocation for VSI](https://cloud.ibm.com/docs/vpc?topic=vpc-bandwidth-allocation-profiles)

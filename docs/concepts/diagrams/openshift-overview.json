@@ -1,0 +1,69 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "OpenShift on ROKS: managed control plane, bare metal workers",
+ "legend": [
+  "Bold and numbered: what ROKS runs for the test suite",
+  "1  Control plane managed by IBM",
+  "2  bx3d bare metal workers",
+  "3  ODF operator (storage)",
+  "4  OpenShift Virtualization operator (VMs)"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "odf",
+   "icon": "ODFCluster",
+   "label": "ODF operator\n(storage)",
+   "x": 720,
+   "y": 190,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "cp",
+   "icon": "OpenShiftControlPlane",
+   "label": "Control plane\nmanaged by IBM",
+   "x": 120,
+   "y": 360,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "w",
+   "icon": "OpenShiftWorker",
+   "label": "bx3d bare metal\nworkers",
+   "x": 420,
+   "y": 360,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "virt",
+   "icon": "OpenShiftVirtualization",
+   "label": "OpenShift Virtualization\noperator (VMs)",
+   "x": 720,
+   "y": 530,
+   "new": true,
+   "callout": 4
+  }
+ ],
+ "edges": [
+  {
+   "from": "cp",
+   "to": "w"
+  },
+  {
+   "from": "w",
+   "to": "odf",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "w",
+   "to": "virt",
+   "exit": "right",
+   "entry": "left"
+  }
+ ]
+}

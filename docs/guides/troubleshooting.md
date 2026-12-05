@@ -1,10 +1,22 @@
-# Fix storage test suite failures on ROKS and ODF
+# Why do storage test suite runs fail on ROKS and ODF?
 
-Find the symptom, check and fix for common storage test suite failures: pools that never become ready, VM boot and SSH problems, timeouts and PVC issues.
+Pools that never become ready, VM boot and SSH failures, fio timeouts and PVC problems stop a test run. Find the symptom, check the cause and apply the fix.
 
 [Back to Index](../index.md)
 
 This page covers common issues and their solutions. Check the relevant section based on where the failure occurs.
+
+![The seven stages of a test run from startup through storage pools, PVCs, VM boot, SSH, fio and report generation, each matching a section of this page.](images/troubleshooting.drawio.svg)
+
+[Download the editable diagram](images/troubleshooting.drawio.svg). Bold labels are the stages that this page has a section for.
+
+1. Startup: login and cluster context.
+2. Storage pools: CephBlockPool and StorageClass.
+3. PVCs: binding.
+4. VM boot: the virt-launcher pod.
+5. SSH to the VM.
+6. fio service and timeouts.
+7. Report generation.
 
 ## Terms used in this guide
 
@@ -254,7 +266,7 @@ cat results/rep3/small/150Gi/1/random-rw/4k/*-fio.json | jq '.jobs | length'
 ```
 
 Fixes:
-- If no JSON files exist, the test run failed to collect results (check SSH issues above)
+- If no JSON files exist, the test run failed to collect results (check the SSH Issues section)
 - If JSON files are empty or malformed, there was a collection error
 
 ### HTML Report Shows No Data
@@ -436,8 +448,15 @@ render_cloud_init "cloud-init/fio-runner.yaml" "$fio_content" "test-vm" "/mnt/da
 
 See [Template Rendering](../architecture/template-rendering.md) for more debugging tips.
 
-## Next Steps
+## Next steps
 
 - [Running Tests](running-tests.md) — Normal test execution flow
 - [Configuration Reference](configuration-reference.md) — Adjust timeouts and parameters
 - [Project Architecture](../architecture/project-architecture.md) — Understanding the script pipeline
+
+## Where these come from
+
+- Red Hat OpenShift Data Foundation documentation: [https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
+- KubeVirt user guide: [https://kubevirt.io/user-guide/](https://kubevirt.io/user-guide/)
+- Ceph pools: [https://docs.ceph.com/en/latest/rados/operations/pools/](https://docs.ceph.com/en/latest/rados/operations/pools/)
+- The failures listed are the ones the suite scripts log; see `04-run-tests.sh` and `lib/` in this repository.

@@ -12,3 +12,15 @@ Measured figures on the page come from the lab runs in the example write-ups. Th
 | gap between performance and big-osd (+34% IOPS) | direct comparison closed 2026-06-08 |
 
 Page last updated 2026-06-09 (line removed from the page).
+
+Run records named on the page without their IDs (moved here in the rewrite pass):
+
+| Page statement | Run directory |
+|---|---|
+| balanced plus iothreads (Step 4 table) | `results/tune-20260608-074347/` |
+| performance plus iothreads (Step 4 table) | `results/tune-20260608-080358/` |
+| density-ceiling ramp for rep3-virt | `results/scale-test/rep3-virt/ramp.csv` |
+
+Rewrite pass: "we measured" and "we observed" became passive statements; "Honest note" became "Gap"; the headings "Scope and honest caveats", "Where most operators should land", "Rungs we do NOT have evidence for", "Why each recommendation" and "What we do NOT have enough evidence to recommend" were renamed; Step and "Why setting" sections were promoted to H2 so that no section passes 800 words. Link text with file dates was replaced by descriptive text; the file names are unchanged.
+
+Gaps: the "Four fresh-VM single-QD samples ... landed at 343,107 / 340,972 / 341,920" sentence lists three figures for four samples. The page keeps the sentence unchanged and the source write-up does not list the fourth. The statement that disabling C-states by MachineConfig does not work on managed ROKS is quoted from the candidate write-up and was not re-tested.

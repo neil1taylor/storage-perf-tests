@@ -1,0 +1,179 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "fio profiles: six workloads against one data disk",
+ "legend": [
+  "Bold and numbered: the six profiles and the disk they run against",
+  "1  sequential-rw",
+  "2  random-rw",
+  "3  mixed-70-30",
+  "4  db-oltp",
+  "5  app-server",
+  "6  data-pipeline",
+  "7  Data disk under test (PVC in the VM)"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "seq",
+   "icon": "Code",
+   "label": "sequential-rw",
+   "x": 120,
+   "y": 244,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "rnd",
+   "icon": "Code",
+   "label": "random-rw",
+   "x": 120,
+   "y": 354,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "mix",
+   "icon": "Code",
+   "label": "mixed-70-30",
+   "x": 120,
+   "y": 464,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "db",
+   "icon": "Code",
+   "label": "db-oltp",
+   "x": 120,
+   "y": 574,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "app",
+   "icon": "Code",
+   "label": "app-server",
+   "x": 120,
+   "y": 684,
+   "new": true,
+   "callout": 5
+  },
+  {
+   "id": "pipe",
+   "icon": "Code",
+   "label": "data-pipeline",
+   "x": 120,
+   "y": 794,
+   "new": true,
+   "callout": 6
+  },
+  {
+   "id": "disk",
+   "icon": "BlockVolume",
+   "label": "Data disk under test\n(PVC in the VM)",
+   "x": 800,
+   "y": 420,
+   "new": true,
+   "callout": 7
+  }
+ ],
+ "edges": [
+  {
+   "from": "seq",
+   "to": "disk",
+   "exit": "right",
+   "entry": "left",
+   "waypoints": [
+    [
+     600,
+     268
+    ],
+    [
+     600,
+     444
+    ]
+   ]
+  },
+  {
+   "from": "rnd",
+   "to": "disk",
+   "exit": "right",
+   "entry": "left",
+   "waypoints": [
+    [
+     600,
+     378
+    ],
+    [
+     600,
+     444
+    ]
+   ]
+  },
+  {
+   "from": "mix",
+   "to": "disk",
+   "exit": "right",
+   "entry": "left",
+   "waypoints": [
+    [
+     600,
+     488
+    ],
+    [
+     600,
+     444
+    ]
+   ]
+  },
+  {
+   "from": "db",
+   "to": "disk",
+   "exit": "right",
+   "entry": "left",
+   "waypoints": [
+    [
+     600,
+     598
+    ],
+    [
+     600,
+     444
+    ]
+   ]
+  },
+  {
+   "from": "app",
+   "to": "disk",
+   "exit": "right",
+   "entry": "left",
+   "waypoints": [
+    [
+     600,
+     708
+    ],
+    [
+     600,
+     444
+    ]
+   ]
+  },
+  {
+   "from": "pipe",
+   "to": "disk",
+   "exit": "right",
+   "entry": "left",
+   "waypoints": [
+    [
+     600,
+     818
+    ],
+    [
+     600,
+     444
+    ]
+   ]
+  }
+ ]
+}

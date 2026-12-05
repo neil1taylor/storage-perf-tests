@@ -1,0 +1,71 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Documentation map: concepts, guides, findings and architecture",
+ "legend": [
+  "Bold and numbered: the documentation sections",
+  "1  Concepts learn the technology",
+  "2  Guides run and read the tests",
+  "3  Findings results and comparisons",
+  "4  Architecture how the suite works",
+  "5  Glossary look up a term"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "c",
+   "icon": "Browser",
+   "label": "Concepts\nlearn the technology",
+   "x": 90,
+   "y": 208,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "g",
+   "icon": "Code",
+   "label": "Guides\nrun and read the tests",
+   "x": 320,
+   "y": 208,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "e",
+   "icon": "Analytics",
+   "label": "Findings\nresults and comparisons",
+   "x": 550,
+   "y": 208,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "a",
+   "icon": "Group",
+   "label": "Architecture\nhow the suite works",
+   "x": 310,
+   "y": 420,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "gl",
+   "icon": "DNS",
+   "label": "Glossary\nlook up a term",
+   "x": 540,
+   "y": 420,
+   "new": true,
+   "callout": 5
+  }
+ ],
+ "edges": [
+  {
+   "from": "c",
+   "to": "g"
+  },
+  {
+   "from": "g",
+   "to": "e"
+  }
+ ]
+}

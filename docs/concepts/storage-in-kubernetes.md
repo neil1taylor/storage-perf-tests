@@ -6,6 +6,26 @@ Learn how Kubernetes provides persistent storage through PersistentVolumes, clai
 
 This page explains how Kubernetes manages persistent storage — the foundation for everything this test suite measures. Understanding PVs, PVCs, StorageClasses, and CSI is essential for interpreting test results.
 
+![A pod uses a PVC, which names a StorageClass; the StorageClass names a CSI driver, which creates a PV on a storage backend.](images/storage-in-kubernetes.drawio.svg)
+
+[Download the editable diagram](images/storage-in-kubernetes.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. Pod or VM
+2. PVC the request
+3. StorageClass the recipe
+4. CSI driver
+5. PV the volume
+6. Backend: ODF, File, Block or Pool CSI
+
+## Terms used in this page
+
+- **PV (PersistentVolume)**: A piece of storage in the cluster, created by an administrator or by a CSI driver.
+- **PVC (PersistentVolumeClaim)**: A request for storage by a user. Kubernetes binds it to a PV.
+- **StorageClass**: A named recipe for creating volumes: which driver and which settings.
+- **CSI (Container Storage Interface)**: The standard interface between Kubernetes and a storage system. Each backend ships a CSI driver.
+- **Access mode**: How a PVC may be mounted. `ReadWriteOnce` allows one node; `ReadWriteMany` allows many.
+- **Volume mode**: Whether a volume is presented as a raw block device or as a filesystem.
+
 ## The Problem: Containers Are Ephemeral
 
 Containers (and pods) are designed to be disposable. When a pod restarts, its filesystem is wiped clean. But databases, VMs, and many applications need storage that persists across restarts. Kubernetes solves this with its persistent storage model.
@@ -152,8 +172,18 @@ Different storage configurations have dramatically different performance charact
 
 This test suite systematically measures these differences by testing multiple StorageClasses, PVC sizes, and workload patterns.
 
-## Next Steps
+## Next steps
 
 - [Ceph and ODF](ceph-and-odf.md) — Deep-dive into the Ceph storage backend
 - [Erasure Coding Explained](erasure-coding-explained.md) — How EC pools differ from replicated pools
 - [Configuration Reference](../guides/configuration-reference.md) — How StorageClasses are configured in this project
+
+## Where these come from
+
+- [Kubernetes: persistent volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)
+- [Kubernetes: storage classes](https://kubernetes.io/docs/concepts/storage/storage-classes/)
+- [Kubernetes: CSI volumes](https://kubernetes.io/docs/concepts/storage/volumes/#csi)
+- [Container Storage Interface specification](https://github.com/container-storage-interface/spec)
+- [Red Hat OpenShift Data Foundation documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
+- [KubeVirt: disks and volumes](https://kubevirt.io/user-guide/storage/disks_and_volumes/)
+- Repository files: `00-config.sh`, `01-setup-storage-pools.sh`, `02-setup-file-storage.sh`, `03-setup-block-storage.sh`

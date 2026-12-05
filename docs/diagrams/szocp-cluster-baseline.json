@@ -1,0 +1,101 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "The szocp compact cluster and the pod-level test",
+ "legend": [
+  "Bold: what the baseline measures",
+  "1  the 24 OSDs that hold the data",
+  "2  the pool the test volume is created in",
+  "3  the pod that runs fio against the RBD volume",
+  "Grey: the three nodes that host the OSDs"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "n0",
+   "icon": "BareMetal",
+   "label": "szocp-control-0-0\n10.68.1.4",
+   "x": 120,
+   "y": 230
+  },
+  {
+   "id": "n1",
+   "icon": "BareMetal",
+   "label": "szocp-control-0-1\n10.68.1.6",
+   "x": 120,
+   "y": 330
+  },
+  {
+   "id": "n2",
+   "icon": "BareMetal",
+   "label": "szocp-control-0-2\n10.68.1.5",
+   "x": 120,
+   "y": 430
+  },
+  {
+   "id": "o",
+   "icon": "CephOSD",
+   "label": "24 OSDs, 8 per node\nbalanced profile",
+   "x": 520,
+   "y": 330,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "p",
+   "icon": "CephPool",
+   "label": "Pool rep3-virt\nocs-storagecluster-ceph-rbd-virtualization",
+   "x": 820,
+   "y": 330,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "t",
+   "icon": "KubernetesPod",
+   "label": "fio test pod\nRBD PVC 150 Gi, krbd",
+   "x": 1090,
+   "y": 330,
+   "new": true,
+   "callout": 3
+  }
+ ],
+ "edges": [
+  {
+   "from": "n0",
+   "to": "o",
+   "entry": "left"
+  },
+  {
+   "from": "n1",
+   "to": "o",
+   "entry": "left"
+  },
+  {
+   "from": "n2",
+   "to": "o",
+   "entry": "left"
+  },
+  {
+   "from": "o",
+   "to": "p"
+  },
+  {
+   "from": "t",
+   "to": "p",
+   "exit": "left",
+   "entry": "right"
+  }
+ ],
+ "frames": [
+  {
+   "id": "c1",
+   "type": "enterprise",
+   "label": "szocp: self-managed OCP 4.20.17, eu-gb-1, 3 compact nodes",
+   "x": 40,
+   "y": 150,
+   "w": 1200,
+   "h": 380
+  }
+ ]
+}

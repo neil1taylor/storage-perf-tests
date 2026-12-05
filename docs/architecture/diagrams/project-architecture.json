@@ -1,0 +1,110 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Project architecture: scripts run in numbered order",
+ "legend": [
+  "Bold and numbered: the pipeline stages, left to right",
+  "1  00-config.sh settings",
+  "2  01 to 03 storage setup",
+  "3  04-run-tests.sh main loop",
+  "4  05-collect- results.sh",
+  "5  06-generate- report.sh",
+  "6  07-cleanup.sh",
+  "7  lib/ helpers, cloud-init, templates"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "cfg",
+   "icon": "Code",
+   "label": "00-config.sh\nsettings",
+   "x": 70,
+   "y": 244,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "setup",
+   "icon": "Schematics",
+   "label": "01 to 03\nstorage setup",
+   "x": 270,
+   "y": 244,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "run",
+   "icon": "VirtualServer",
+   "label": "04-run-tests.sh\nmain loop",
+   "x": 470,
+   "y": 244,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "collect",
+   "icon": "Logging",
+   "label": "05-collect-\nresults.sh",
+   "x": 670,
+   "y": 244,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "report",
+   "icon": "Analytics",
+   "label": "06-generate-\nreport.sh",
+   "x": 870,
+   "y": 244,
+   "new": true,
+   "callout": 5
+  },
+  {
+   "id": "clean",
+   "icon": "Backup",
+   "label": "07-cleanup.sh",
+   "x": 1070,
+   "y": 244,
+   "new": true,
+   "callout": 6
+  },
+  {
+   "id": "libs",
+   "icon": "Code",
+   "label": "lib/ helpers,\ncloud-init, templates",
+   "x": 470,
+   "y": 474,
+   "new": true,
+   "callout": 7
+  }
+ ],
+ "edges": [
+  {
+   "from": "cfg",
+   "to": "setup"
+  },
+  {
+   "from": "setup",
+   "to": "run"
+  },
+  {
+   "from": "run",
+   "to": "collect"
+  },
+  {
+   "from": "collect",
+   "to": "report"
+  },
+  {
+   "from": "report",
+   "to": "clean"
+  },
+  {
+   "from": "libs",
+   "to": "run",
+   "arrow": "end",
+   "exit": "top",
+   "entry": "bottom"
+  }
+ ]
+}

@@ -1,198 +1,165 @@
-# ODF OSD Resource Tuning on ROKS — Reproducing the IBM ROVS Finding
+# Tune ODF OSD resources on ROKS to lift VM IOPS
 
-**Date:** 2026-06-04
-**Cluster:** `ocp-virt-420-v2-cluster` (IBM Cloud ROKS, eu-de)
-**ODF version:** `4.20.7-rhodf`
-**Hardware:** 3 × `bx2d.metal.96x384` (96 vCPU, 384 GiB, NVMe-backed)
-**Storage tier:** `rep3-virt` (3-way replicated RBD, virtualization-optimised StorageClass)
-**Method:** `tune-sweep` mode in [`storage_perf_tests`](../../README.md) suite
+Tripling per-OSD CPU on a saturated rep3-virt pool raised aggregate IOPS 2.89 times and cut write p99 by 5 times at 32 VMs on ROKS bare metal.
 
----
+![OSD resources changed in the tuning test. 32 test VMs write to the 3-way replicated rep3-virt pool. The pool sits on 24 OSDs that run either at the default 2 vCPU and 5 GiB or at big-osd 6 vCPU and 24 GiB. The StorageCluster field storageDeviceSets[0].resources sets the OSD size.](images/odf-osd-resource-tuning.drawio.svg)
 
-## TL;DR
+[Download the editable diagram](images/odf-osd-resource-tuning.drawio.svg). Grey labels are the test VMs and the pool they write to. Bold labels are the OSD sizes compared and the field that sets them.
 
-Tripling per-OSD CPU on a saturated ODF rep3-virt pool lifts aggregate IOPS **~2.9×** and reduces write-tail latency **~5×** on this cluster. The qualitative finding from the IBM ROVS internal testing slide ("OSD resources are the dominant bottleneck at high VM density") is **reproducible and substantial** on production ROKS hardware. The headline numbers:
+1. OSD size before the change (the baseline): 2 vCPU and 5 GiB per OSD.
+2. OSD size after the change (`big-osd`): 6 vCPU and 24 GiB per OSD.
+3. The StorageCluster field that sets the OSD size: `storageDeviceSets[0].resources`.
 
-| Metric | `default` (2 vCPU / 5 GiB per OSD) | `big-osd` (6 vCPU / 24 GiB per OSD) | Lift |
+[Back to Documentation Index](../index.md)
+
+## Terms used in this page
+
+- **OSD (object storage daemon)**: the Ceph process that stores data on one drive. One OSD runs per drive.
+- **`rep3-virt`**: a 3-way replicated RBD pool with the virtualization-optimised StorageClass `ocs-storagecluster-ceph-rbd-virtualization`.
+- **Resource profile**: an ODF setting that sets OSD CPU and memory. `balanced` is the default (2 vCPU, 5 GiB).
+- **`default` and `big-osd`**: the two tune configs compared. `default` leaves the profile alone. `big-osd` sets 6 vCPU and 24 GiB per OSD.
+- **StorageCluster**: the ODF custom resource that sets how ODF configures Ceph.
+- **MachineConfigPool (MCP)**: the OpenShift object that rolls node-level configuration to a group of workers.
+- **QD (queue depth)**: the number of I/O requests kept in flight.
+- **p50, p95, p99 latency**: the latency that 50, 95 and 99 percent of operations beat.
+- **Rate cap**: the IOPS limit set on each VM.
+- **SLA**: the write p99 limit the scale test checks. Here it is 5 ms.
+
+## Summary
+
+| Metric | `default` (2 vCPU, 5 GiB per OSD) | `big-osd` (6 vCPU, 24 GiB per OSD) | Change |
 |---|---|---|---|
-| Aggregate IOPS (32 VMs × QD=32, uncapped) | 118 847 | **343 107** | **2.89×** |
-| Aggregate bandwidth | 464.2 MB/s | **1 340.3 MB/s** | **2.89×** |
-| Write p99 (32 VMs × QD=32, uncapped) | 263.2 ms | **52.7 ms** | **5.0× better** |
-| Read p99 (32 VMs × QD=32, uncapped) | 283.1 ms | **30.0 ms** | **9.4× better** |
-| Write p99 (32 VMs × QD=32, rate-capped 500 IOPS/VM) | 308.3 ms | **158.3 ms** | **1.95× better** |
+| Aggregate IOPS (32 VMs, QD 32, uncapped) | 118,847 | 343,107 | 2.89 times |
+| Aggregate bandwidth | 464.2 MB/s | 1,340.3 MB/s | 2.89 times |
+| Write p99 (32 VMs, QD 32, uncapped) | 263.2 ms | 52.7 ms | 5.0 times lower |
+| Read p99 (32 VMs, QD 32, uncapped) | 283.1 ms | 30.0 ms | 9.4 times lower |
+| Write p99 (32 VMs, QD 32, 500 IOPS per VM cap) | 308.3 ms | 158.3 ms | 1.95 times lower |
 
-Getting these numbers required first fixing two real defects in the suite (one cluster-config bug, one race condition) and one defect in our understanding of the ODF API (`spec.resources.osd` is silently ignored). All three are now corrected in the suite — anyone re-running this on a similar cluster should land near the same numbers without re-discovering the gotchas.
+An IBM internal ROVS test slide states that the default OSD size (4 vCPU and 8 GB per OSD) limits dense VM workloads on ODF. It reports that about 66 percent of host resources per OSD (8 vCPU and 64 GB) lifts IOPS about 2 times. It also reports a latency drop from about 200 ms to under 1 ms for reads and about 2 ms for writes at 200 VMs. That slide used larger hosts, 200 VMs and an effective `performance` profile as its default. This page tests the same lever on a smaller cluster with the default `balanced` profile. The direction of the result matches the slide.
 
----
+## Cluster
 
-## Context
+| Property | Value |
+|---|---|
+| Cluster | ROKS in eu-de, single zone eu-de-2 |
+| Workers | 3 of `bx2d.metal.96x384` (96 vCPU, 384 GiB, NVMe) |
+| ODF operator | `odf-operator.v4.20.7-rhodf` |
+| StorageCluster | `ocs-storagecluster`, `resourceProfile: balanced` |
+| OSDs | 24 (8 per host; one StorageDeviceSet with count 8 and replica 3) |
+| OSD per pod at baseline | 2 vCPU, 5 GiB (balanced profile defaults) |
+| Target pool | `rep3-virt` |
+| Allocatable cluster-wide | about 240 vCPU and 960 GiB (about 83 percent of raw 288 vCPU and 1,152 GiB) |
 
-The IBM ROVS (ROKS OpenShift Virtualization) testing slide circulated in early 2026 made the following claim, paraphrased:
+The cluster reported `HEALTH_OK` at baseline. It has no MachineConfigPool, because IBM Cloud owns the lifecycle of ROKS managed workers.
 
-> Default OSD sizing (4 vCPU / 8 GB RAM per OSD) is the dominant performance limiter for dense VM workloads on ODF. Increasing OSD allocation to ~66 % of host (8 vCPU / 64 GB per OSD) delivers IOPS lift of ~2× and reduces latency from ~200 ms to sub-millisecond for reads / ~2 ms for writes at 200-VM scale. The lift holds across queue depths 1 to 64.
+## Method
 
-The slide's findings rest on a specific cluster (larger hosts, 200-VM scale, slide's "default" was already at the `performance` profile not `balanced`). The question this exercise set out to answer was: **does the same OSD-resource lever produce the same qualitative result on a smaller ROKS cluster, on the actual default `balanced` profile?**
+Each run uses `09-run-tune-sweep.sh`. For each run:
 
-Spoiler from §2: yes, when measured correctly. Getting "measured correctly" took some doing.
-
----
-
-## Cluster baseline
-
-```
-Cluster:        ocp-virt-420-v2-cluster
-API:            c115-e.eu-de.containers.cloud.ibm.com:31818
-Region/zone:    eu-de / eu-de-2 (single-zone)
-Workers:        3 × bx2d.metal.96x384 (96 vCPU, 384 GiB, NVMe)
-ODF operator:   odf-operator.v4.20.7-rhodf
-StorageCluster: ocs-storagecluster (resourceProfile: balanced)
-OSDs:           24 total (8 per host, 1 StorageDeviceSet × count=8 × replica=3)
-OSD per pod:    2 vCPU, 5 GiB memory at baseline (balanced profile defaults)
-Target pool:    rep3-virt (rep3 RBD, ocs-storagecluster-ceph-rbd StorageClass)
-Cluster-wide allocatable:  ~240 vCPU, ~960 GiB (≈83 % of raw 288/1152 after kubelet/system reserves)
-```
-
-The cluster reports `HEALTH_OK` at baseline. No MachineConfigPool exists (ROKS managed workers — IBM Cloud owns the worker lifecycle).
-
----
-
-## Methodology
-
-Each run uses the suite's `09-run-tune-sweep.sh` orchestrator. Per run:
-
-1. Snapshot StorageCluster state (`resourceProfile`, `storageDeviceSets[0].resources`, MachineConfig presence).
+1. Snapshot the StorageCluster state (`resourceProfile`, `storageDeviceSets[0].resources`, MachineConfig presence).
 2. For each tune config in order:
-   a. Apply the config (patch StorageCluster, wait for OSD pod-spec convergence).
-   b. Create N VMs (small: 2 vCPU / 4 GiB, 150 GiB RBD data disk).
-   c. Sequentially-prefill the 10 GiB fio test file on each VM's data disk.
-   d. Wait on a wall-clock sync barrier so all VMs start their measurement window simultaneously.
-   e. For each QD in the sweep: re-render fio with the new IODEPTH, replace the in-VM fio config via SSH, restart the fio service, wait for completion, collect per-VM `*-fio.json`, aggregate into `qd.csv`.
-   f. Delete the VMs.
-3. Restore cluster to snapshot state.
-4. Generate `--compare-tuning` HTML report.
+   1. Apply the config: patch the StorageCluster and wait until the OSD pod specs converge.
+   2. Create N small VMs (2 vCPU, 4 GiB, 150 GiB RBD data disk).
+   3. Prefill the 10 GiB fio test file on each data disk with a sequential write.
+   4. Wait on a wall-clock barrier so all VMs start measuring together.
+   5. For each QD: render fio with the new `IODEPTH`, replace the fio config in the VM over SSH, restart the fio service, wait for completion, collect the per-VM `*-fio.json` and aggregate into `qd.csv`.
+   6. Delete the VMs.
+3. Restore the cluster to the snapshot state.
+4. Generate the `--compare-tuning` HTML report.
 
-### Workload — `mixed-70-30-rated.fio`
+### Workload
 
 | Parameter | Value |
 |---|---|
 | Profile | `mixed-70-30-rated.fio` (70 % random read, 30 % random write, 4 KiB blocks) |
-| Direct I/O | `direct=1` (bypasses VM page cache; hits the RBD path) |
+| Direct I/O | `direct=1`, which bypasses the VM page cache and uses the RBD path |
 | File size | 10 GiB per VM, fully prefilled |
-| Runtime | 60 s + 30 s ramp |
+| Runtime | 60 s plus 30 s ramp |
 | numjobs | 1 per VM |
 
-### Tune configs used
+### Tune configs
 
 ```
-TUNE_CONFIGS[default]  = profile=balanced cstate=on  → no override, baseline (2c/5Gi per OSD)
-TUNE_CONFIGS[big-osd]  = osd_cpu=6 osd_mem=24Gi      → 3× CPU, ~5× memory per OSD
+TUNE_CONFIGS[default]  = profile=balanced cstate=on  (no override, 2 vCPU and 5 GiB per OSD)
+TUNE_CONFIGS[big-osd]  = osd_cpu=6 osd_mem=24Gi      (3 times the CPU, about 5 times the memory per OSD)
 ```
 
-(The slide-matching `cstate-off` and `big-osd+cstate-off` variants are **not usable on ROKS** — see §6.)
+The `cstate-off` and `big-osd+cstate-off` variants do not work on ROKS, because the cluster has no MachineConfigPool.
 
 ### Runs
 
-| Run | Configs | Fixed VMs | QD list | Rate cap (IOPS/VM) | Purpose |
-|---|---|---|---|---|---|
-| `tune-20260604-111240` | default, big-osd | **4** | 1, 32 | 250 | Validate end-to-end orchestration |
-| `tune-20260604-123923` | default, big-osd | **32** | 1, 32 | 500 | Rate-capped saturation (slide-style methodology) |
-| `tune-20260604-135830` | default, big-osd | **32** | 32 | **0 (uncapped)** | Maximum throughput / aggregate IOPS lift |
-
-The 4-VM run was a smoke test for the orchestration (mechanism validation, no comparison data). The 32-VM rate-capped and uncapped runs are the experiments documented below.
-
----
+| Config set | Fixed VMs | QD list | Rate cap (IOPS per VM) | Purpose |
+|---|---|---|---|---|
+| default, big-osd | 4 | 1, 32 | 250 | Check the orchestration end to end (no comparison data) |
+| default, big-osd | 32 | 1, 32 | 500 | Rate-capped saturation |
+| default, big-osd | 32 | 32 | 0 (uncapped) | Maximum throughput |
 
 ## Results
 
-### Run 1 — Rate-capped at 500 IOPS/VM (slide-style methodology)
+### Rate-capped at 500 IOPS per VM
 
-This matches the methodology used in the suite's existing `scale-test` mode: every VM is rate-capped to 500 IOPS (≈250 read + ≈250 write at the 70/30 mix), so offered load is bounded at 32 × 500 = 16 000 reads + 16 000 writes = **32 000 IOPS offered**.
-
-| Config | QD | Read IOPS | Write IOPS | Total IOPS | BW (MB/s) | Read p50 | Read p95 | Read p99 | Write p50 | Write p95 | Write p99 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| default | 1 | 16 000 | 15 572 | 31 572 | 123.3 | 0.419 | 0.654 | 5.997 | 0.955 | 2.472 | 10.682 |
-| default | 32 | 16 000 | 16 000 | 32 000 | 125.0 | 0.466 | 12.949 | 191.889 | 0.995 | 23.962 | **308.281** |
-| big-osd | 1 | 16 000 | 15 289 | 31 289 | 122.2 | 0.408 | 0.694 | 6.259 | 0.926 | 2.817 | 11.469 |
-| big-osd | 32 | 16 000 | 16 000 | 32 000 | 125.0 | 0.453 | 11.014 | 200.278 | 0.978 | 13.291 | **158.335** |
-
-All latencies in milliseconds.
-
-**Observations:**
-
-- **Both configs hit the offered-load cap.** Aggregate IOPS is identical (32 000 = 32 × 500 × 2-direction). The cluster wasn't asked to produce more, and both delivered.
-- **At QD=1, latencies are within noise.** The OSDs aren't busy enough at trickle-load for CPU sizing to matter.
-- **At QD=32, default's write p99 cliffs.** 308 ms is classic CPU-starved-daemon tail behaviour. The OSD daemon's event loop can't drain the 1024 cluster-wide in-flight queue fast enough.
-- **`big-osd` cuts write p99 by 49 %** (308 → 158 ms) under identical offered load. Same workload, same in-flight depth, same network, same SSDs — the only difference is OSD CPU/memory.
-- **Read p99 didn't separate meaningfully** at this offered load. Both ≈190–200 ms. Reads on rep3 hit a single OSD (the primary), so they don't carry the cross-OSD coordination cost that writes do; the bottleneck at this density for reads is *cluster-wide queue depth* rather than per-OSD CPU.
-
-This is the IBM ROVS finding in its purest form — under matched offered load, OSD daemon CPU dictates write-tail latency. Both configs still fail the 5 ms SLA (the workload is genuinely punishing), but the gap is now narrow enough that one more knob (fewer VMs, or larger OSDs) would clear it.
-
-### Run 2 — Uncapped (`rate_iops=0`) — maximum throughput
-
-Lifting the rate cap reveals each config's actual ceiling. Each VM pushes fio as fast as it can; the OSDs are no longer being asked for "exactly 500 IOPS per VM, please" — they're being asked for "everything you've got." This is where the aggregate-IOPS lift the slide hinted at materialises.
+Every VM is capped at 500 IOPS, about 250 read and 250 write at the 70/30 mix. Offered load is 32 times 500 reads plus writes, 32,000 IOPS. Latencies are in milliseconds.
 
 | Config | QD | Read IOPS | Write IOPS | Total IOPS | BW (MB/s) | Read p50 | Read p95 | Read p99 | Write p50 | Write p95 | Write p99 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| default | 32 | 83 131 | 35 716 | 118 847 | 464.2 | 1.380 | 42.445 | 283.116 | 4.753 | 75.522 | 263.193 |
-| big-osd | 32 | **240 119** | **102 988** | **343 107** | **1 340.3** | 1.742 | 5.319 | **30.015** | 3.164 | 9.680 | **52.691** |
+| default | 1 | 16,000 | 15,572 | 31,572 | 123.3 | 0.419 | 0.654 | 5.997 | 0.955 | 2.472 | 10.682 |
+| default | 32 | 16,000 | 16,000 | 32,000 | 125.0 | 0.466 | 12.949 | 191.889 | 0.995 | 23.962 | 308.281 |
+| big-osd | 1 | 16,000 | 15,289 | 31,289 | 122.2 | 0.408 | 0.694 | 6.259 | 0.926 | 2.817 | 11.469 |
+| big-osd | 32 | 16,000 | 16,000 | 32,000 | 125.0 | 0.453 | 11.014 | 200.278 | 0.978 | 13.291 | 158.335 |
 
-All latencies in milliseconds.
+- Both configs reach the offered-load cap. Aggregate IOPS is identical at 32,000.
+- At QD 1 the latencies are the same within noise. The OSDs are not busy enough for CPU sizing to matter.
+- At QD 32 the `default` write p99 reaches 308 ms. The OSD event loop cannot drain the 1,024 in-flight requests fast enough.
+- `big-osd` cuts write p99 by 49 percent (308 ms to 158 ms) under the same offered load. Only OSD CPU and memory differ.
+- Read p99 does not separate (about 190 to 200 ms for both). A rep3 read goes to the primary OSD only and carries no cross-OSD coordination, so the cluster-wide queue depth limits reads at this density.
+- Both configs miss the 5 ms SLA.
 
-**Observations:**
+### Uncapped (`rate_iops=0`)
 
-- **Aggregate IOPS lifted 2.89×** (119 k → 343 k). This is the headline — and exceeds the slide's reported 2× because we started from a worse baseline (`balanced` = 2 vCPU per OSD, vs the slide's effective `performance` baseline at 4 vCPU per OSD) and tripled rather than doubled CPU.
-- **Bandwidth lifted 2.89×** (464 → 1 340 MB/s). Identical ratio because we held the block size (4 KiB) constant, so IOPS and BW track 1:1.
-- **Both configs preserved the 70/30 read/write mix** (83/35 ≈ 70/30 on default; 240/103 ≈ 70/30 on big-osd). fio adapted its issue rate to backpressure correctly.
-- **Read p99 collapsed 9.4×** (283 → 30 ms). Big-osd OSDs are no longer head-of-line-blocking on CPU; reads return promptly.
-- **Write p99 collapsed 5.0×** (263 → 53 ms). The write path's heavier work (3-way replication coordination + journal + BlueStore commit) is the most CPU-sensitive — biggest benefit from more cores.
-- **p50 latencies barely moved.** Big-osd's p50 read is actually slightly higher (1.38 → 1.74 ms) because the cluster is doing 3× the total work, so even the fast-path request sits one extra microsecond in the OSD queue. p50 write actually improved slightly (4.75 → 3.16 ms) because the OSD's outbound write batches are now CPU-unconstrained. These are noise-level differences relative to the tail story.
-- **Neither config meets the 5 ms SLA** even on big-osd (53 ms write p99). The cluster is still well past its sustainable density for this workload — the tuning lever is real but isn't infinite.
+Without the cap, each VM pushes fio as hard as it can, which shows the ceiling of each config. Latencies are in milliseconds.
 
-### Side-by-side: same load, different ceiling
+| Config | QD | Read IOPS | Write IOPS | Total IOPS | BW (MB/s) | Read p50 | Read p95 | Read p99 | Write p50 | Write p95 | Write p99 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| default | 32 | 83,131 | 35,716 | 118,847 | 464.2 | 1.380 | 42.445 | 283.116 | 4.753 | 75.522 | 263.193 |
+| big-osd | 32 | 240,119 | 102,988 | 343,107 | 1,340.3 | 1.742 | 5.319 | 30.015 | 3.164 | 9.680 | 52.691 |
 
-The capped run (Run 1) shows the *same load* through both configs — useful for understanding latency under matched conditions. The uncapped run (Run 2) shows *each config's actual ceiling*. Both perspectives matter:
+- Aggregate IOPS rose 2.89 times (119 thousand to 343 thousand). The slide reports 2 times. This test started from `balanced` (2 vCPU per OSD) against the slide's effective `performance` baseline (4 vCPU) and tripled the CPU instead of doubling it.
+- Bandwidth rose 2.89 times (464 to 1,340 MB/s). The block size is constant at 4 KiB, so IOPS and bandwidth move together.
+- Both configs keep the 70/30 mix (83 to 35 on `default`, 240 to 103 on `big-osd`).
+- Read p99 fell 9.4 times (283 ms to 30 ms) and write p99 fell 5.0 times (263 ms to 53 ms). The write path does the most CPU work (3-way replication coordination, journal and BlueStore commit).
+- p50 latencies barely moved. The `big-osd` read p50 is slightly higher (1.38 ms to 1.74 ms) because the cluster does 3 times the work. The write p50 improved (4.75 ms to 3.16 ms).
+- Neither config meets the 5 ms SLA. `big-osd` is still at 53 ms write p99, so the cluster is past its sustainable density for this workload.
 
-| | default ceiling | big-osd ceiling | Lift |
+### Same load and each ceiling
+
+| | `default` ceiling | `big-osd` ceiling | Change |
 |---|---|---|---|
-| Total IOPS | 118 847 | 343 107 | **2.89×** |
-| Read p99 | 283 ms | 30 ms | **9.4× lower** |
-| Write p99 | 263 ms | 53 ms | **5.0× lower** |
+| Total IOPS | 118,847 | 343,107 | 2.89 times |
+| Read p99 | 283 ms | 30 ms | 9.4 times lower |
+| Write p99 | 263 ms | 53 ms | 5.0 times lower |
 
-| | default at matched (rate-capped) | big-osd at matched (rate-capped) | Lift |
+| | `default` at matched (rate-capped) load | `big-osd` at matched (rate-capped) load | Change |
 |---|---|---|---|
-| Total IOPS | 32 000 | 32 000 | identical (capped) |
-| Write p99 | 308 ms | 158 ms | **1.95× lower** |
+| Total IOPS | 32,000 | 32,000 | identical (capped) |
+| Write p99 | 308 ms | 158 ms | 1.95 times lower |
 
-The headline story to tell depends on the audience:
+For capacity planning, `big-osd` carries 2.89 times the offered load before the cluster reaches the same exhausted state. At any fixed offered load, `big-osd` carries it with half the write-tail latency.
 
-- **Capacity planners:** big-osd lets the cluster carry **2.89× the offered load** before reaching the same exhausted state.
-- **Latency-sensitive operators:** at any fixed offered load, big-osd carries it with **half the write-tail latency**.
+## Why the lift is large
 
----
+Three factors combine:
 
-## Why the lift is so large
+1. The `default` starts from `balanced` (2 vCPU and 5 GiB per OSD), not `performance`. Going from 2 to 6 vCPU is 3 times. The slide's step from 4 to 8 vCPU is 2 times. The ratio approximates the IOPS lift when the OSDs are the bottleneck.
+2. 24 OSDs share all the work. Each rep3 write fans out to 3 of the 24 OSDs. With 1,024 cluster-wide in-flight operations (32 VMs times QD 32), each OSD queue is about 40 to 60 operations deep. Per-OSD CPU then bounds per-OSD throughput.
+3. 4 KiB mixed 70/30 random I/O is CPU-heavy. Each small operation has the same accounting cost, a random pattern prevents streaming-write optimisation and mixed I/O prevents batching of reads or writes.
 
-Three independent factors compound:
+A sequential, larger-block or read-only workload shows a smaller lift, because the OSD does less work per operation.
 
-1. **Default starts from `balanced`, not `performance`.** The slide's hardware was effectively running `performance` defaults (4 vCPU / 8 GiB per OSD). Our `default` is `balanced` (2 vCPU / 5 GiB per OSD) — half the CPU per daemon. Going from 2 → 6 vCPU is a 3× lift; the slide's 4 → 8 was 2×. The ratio approximately predicts the IOPS lift when OSDs are the bottleneck.
+## Setup behaviour that affects a sweep
 
-2. **24 OSDs share all the work.** Every rep3 write fans out to 3 of the 24 OSDs (one primary + two replicas). With 1024 cluster-wide in-flight ops (32 VMs × QD 32), each OSD's queue is around 40–60 ops deep. That's enough that per-OSD CPU directly bounds per-OSD throughput.
+### `StorageCluster.spec.resources.osd` is ignored in ODF 4.20 and later
 
-3. **70/30 mixed at 4 KiB is intentionally CPU-hostile.** Tiny blocks mean high per-IOP CPU cost (each one needs the same accounting overhead, regardless of size). Random pattern means no streaming-write optimisation. Mixed-RW means the OSD can't batch all reads or all writes together. This is the workload-shape most likely to surface OSD CPU bottlenecks.
-
-A workload that's sequential, larger-block, or read-only would show a much smaller lift — because the OSD daemon does less per-IOP work, so CPU sizing matters less.
-
----
-
-## What we discovered along the way
-
-Three real defects surfaced during this exercise — all now corrected in the suite. They're worth documenting because anyone re-running this on similar hardware would otherwise re-discover them.
-
-### Discovery 1 — `StorageCluster.spec.resources.osd` is silently ignored in ODF 4.20+
-
-The first attempt at `apply_tuning_config` patched `StorageCluster.spec.resources.osd` (the obvious-looking field). The patch was accepted at the API level — `oc get storagecluster -o jsonpath='{...spec.resources.osd}'` confirmed it — but **no OSD pod ever rolled**, and `CephCluster.spec.resources.osd` stayed empty. Default and big-osd produced identical results because the cluster never actually changed.
-
-Reading the OCS-operator source (`red-hat-storage/ocs-operator` HEAD, file `internal/controller/storagecluster/resources.go`, function `getDaemonResources`) revealed the cause:
+The API accepts a patch of `StorageCluster.spec.resources.osd`, but no OSD pod rolls and `CephCluster.spec.resources.osd` stays empty. The OCS operator removes the OSD key from `spec.resources` before it merges with the profile defaults. In `internal/controller/storagecluster/resources.go`, function `getDaemonResources`:
 
 ```go
 // Resource specification for osd is handled at the deviceSet level
@@ -201,58 +168,30 @@ if name == rookCephv1.ResourcesKeyOSD {
 }
 ```
 
-The OCS-operator **intentionally suppresses** the OSD key from `spec.resources` before merging with profile defaults. The comment confirms this is by design, not a bug. The correct override path is **`StorageCluster.spec.storageDeviceSets[i].resources`**, which feeds `CephCluster.spec.storage.storageClassDeviceSets[i].resources` via `newStorageClassDeviceSets()` and triggers Rook to roll the OSD pods.
+The override path is `StorageCluster.spec.storageDeviceSets[i].resources`. It feeds `CephCluster.spec.storage.storageClassDeviceSets[i].resources` through `newStorageClassDeviceSets()` and makes Rook roll the OSD pods. The suite functions `apply_tuning_config`, `snapshot_cluster_state` and `restore_cluster_state` use `spec.storageDeviceSets[0].resources`.
 
-**Fix:** [`bac9dd0`](../../) in the suite. `apply_tuning_config`, `snapshot_cluster_state`, and `restore_cluster_state` all now target `spec.storageDeviceSets[0].resources`.
+### Pod readiness does not show that a pod has the new spec
 
-### Discovery 2 — Pod readiness ≠ pod-spec convergence
+Rook keeps OSD pods `Ready=True` during the rolling restart, so all 24 pods report Ready while some run the old spec. `wait_for_osd_ready` compares each pod's `.spec.containers[0].resources.requests.{cpu,memory}` with `CephCluster.spec.storage.storageClassDeviceSets[0].resources.requests.{cpu,memory}` and succeeds only when all pods match. The rolling restart of 24 OSDs takes about 3 to 4 minutes.
 
-After fixing the override path, the patch propagated to CephCluster within 10 seconds (verified empirically), but the original `wait_for_osd_ready` still returned "ready" too fast. Rook keeps OSD pods `Ready=True` throughout the rolling restart — at any given moment, all 24 pods report Ready, even though half are still on the old spec and half are on the new one.
+### The operator takes time to re-derive CephCluster
 
-**Fix (also in [`bac9dd0`](../../)):** `wait_for_osd_ready` now compares each OSD pod's `.spec.containers[0].resources.requests.{cpu,memory}` against `CephCluster.spec.storage.storageClassDeviceSets[0].resources.requests.{cpu,memory}` and only returns success when *all* pods match. Rolling restart of 24 OSDs takes ~3–4 minutes; the helper now blocks for that duration rather than returning in 10 seconds with stale data.
+After a StorageCluster patch, and especially after the override is removed, the OCS operator takes about 30 seconds to re-derive `CephCluster`. In that window `CephCluster.resources` shows the previous value, the pods still run the previous value and the convergence check passes falsely. The restore path once returned success in 6 seconds with the override still active for about 5 minutes. The helper now requires `CephCluster.resources` to stay unchanged for 2 consecutive polls (about 30 seconds) before it trusts the value. A no-op apply therefore takes about 30 seconds longer.
 
-### Discovery 3 — OCS-operator reconcile lag creates a "stale CephCluster" race
+### ROKS managed workers have no MachineConfigPool
 
-After the convergence check was in place, the **restore path** (which removes the override and lets OCS-operator re-derive the balanced profile defaults) returned success in 6 seconds with `pods=6/24Gi` even though the post-restore intent was `pods=2/5Gi`. The cluster was actually still on the override values for ~5 minutes after restore returned.
+`oc get mcp worker` returns NotFound. IBM Cloud manages the workers through its own worker-pool system (the node label `ibm-cloud.kubernetes.io/worker-pool-name=default`). The OpenShift machine config operator is registered but never instantiated. The `cstate-off` variants in `TUNE_CONFIGS` need a MachineConfig with `role: worker`, so they have no effect on ROKS. `wait_for_mcp_updated` returns success at once when `oc get mcp` returns NotFound, which avoids a 30-minute wait. Run the C-state variants on a self-managed OCP cluster such as `szocp`.
 
-Root cause: after the StorageCluster patch (especially the *remove* path), OCS-operator takes ~30 seconds to re-derive CephCluster. During that window:
+### The OSD size must fit next to the VMs
 
-- CephCluster.resources reads the *previous* value (6/24Gi).
-- OSD pods still on the previous value (Rook hasn't started rolling yet).
-- "Pods match CephCluster" → false positive convergence.
+An 8 vCPU and 32 GiB `big-osd` (about 66 percent of host, as in the slide) needs 24 times 8 = 192 vCPU for OSDs plus 32 times 2 = 64 vCPU for VMs, 256 vCPU in total. The cluster has about 240 vCPU allocatable. The 32nd VM stayed Unschedulable for 15 minutes with "Insufficient cpu" and the sweep stopped. At 6 vCPU and 24 GiB the total is 144 plus 64 = 208 vCPU, with about 32 vCPU spare. A larger cluster, or hosts with 128 or more cores, can run 8 vCPU and 64 GiB.
 
-**Fix:** [`ea16c47`](../../) added a stability check. The helper now requires `CephCluster.resources` to be unchanged across 2 consecutive polls (≈30 seconds) before trusting it as the convergence target. Once the value is stable, pod convergence is checked normally.
+## Reproduce the runs
 
-Side effect: the no-op apply path (re-applying `default` to a cluster already in default state) now adds ~30 seconds. Acceptable cost for correctness — the alternative was 6-second false positives that silently produced bad data.
-
-### Discovery 4 — ROKS managed workers have no MachineConfigPool
-
-A separate finding, not load-bearing for this experiment but worth recording for future work: ROKS clusters do not have a `MachineConfigPool` resource (`oc get mcp worker` returns NotFound). IBM Cloud manages worker lifecycle through its own worker-pool system (`ibm-cloud.kubernetes.io/worker-pool-name=default` node label); the OpenShift MCO is registered but never instantiated.
-
-**Implication:** The slide-matching `cstate-off` and `big-osd+cstate-off` variants in the suite's `TUNE_CONFIGS` rely on a `MachineConfig` with `role: worker` to disable processor C-states. Without an MCP to roll, the MC has no effect — the workers continue to use whatever power-management state IBM Cloud configures. The C-state lever is **not available on ROKS**; use only `default` and `big-osd` (and any other resource-only variants).
-
-**Suite fix:** [`6be4d6c`](../../) makes `wait_for_mcp_updated` short-circuit to success when `oc get mcp` returns NotFound, so the orchestrator doesn't hang for 30 minutes waiting for a pool that doesn't exist.
-
-To run the full D/C/R/RC matrix from the slide, use a self-managed OCP cluster (e.g. `szocp`).
-
-### Discovery 5 — Capacity fit constraints
-
-Initial big-osd was 8 vCPU / 32 GiB per OSD (matching the slide's ~66 % of host). On the 3-worker `bx2d.metal.96x384` cluster, 24 × 8 = 192 vCPU for OSDs + 32 × 2 = 64 vCPU for the test VMs = 256 vCPU total — exceeding the cluster's ~240 vCPU allocatable. The 32nd VM hung Unschedulable for 15 minutes with "Insufficient cpu" before the wait timed out, aborting that sweep.
-
-**Fix:** [`1b39803`](../../) sized big-osd down to 6 vCPU / 24 GiB per OSD: 24 × 6 = 144 + 64 = 208 vCPU, leaves ~32 vCPU headroom. The 3× CPU per OSD vs default is enough to demonstrate the lift; the qualitative finding is intact.
-
-A larger cluster (more workers, or hosts with ≥128 cores) could run the slide-exact 8 vCPU / 64 GiB target.
-
----
-
-## Reproducibility
-
-To reproduce on this cluster (or a similar single-zone ROKS bm cluster):
+Authenticate to the cluster, source the project `.env` and confirm `HEALTH_OK`. Then run the two sweeps:
 
 ```bash
-# Authenticate to the cluster, source the project's .env, ensure HEALTH_OK at baseline.
-
-# Rate-capped run (Run 1 — slide-style methodology):
+# Rate-capped
 ./09-run-tune-sweep.sh \
   --pool rep3-virt \
   --configs default,big-osd \
@@ -262,7 +201,7 @@ To reproduce on this cluster (or a similar single-zone ROKS bm cluster):
   --latency-sla 5 \
   --auto
 
-# Uncapped run (Run 2 — aggregate-IOPS lift):
+# Uncapped
 ./09-run-tune-sweep.sh \
   --pool rep3-virt \
   --configs default,big-osd \
@@ -273,67 +212,38 @@ To reproduce on this cluster (or a similar single-zone ROKS bm cluster):
   --auto
 ```
 
-Each run takes ~25–30 minutes including the OSD apply, workload, and restore. The orchestrator's EXIT trap reverts the cluster to its pre-sweep state on every exit path (normal completion, error, Ctrl+C). Results land under `results/tune-<id>/qd-sweep/rep3-virt/<config>/`. The HTML report is at `reports/tune-sweep-rep3-virt-tune-<id>.html`.
+Each run takes about 25 to 30 minutes, including OSD apply, workload and restore. An exit trap reverts the cluster on every exit path. Results are in `results/tune-<id>/qd-sweep/rep3-virt/<config>/`. The HTML report is `reports/tune-sweep-rep3-virt-tune-<id>.html`. To target 8 vCPU and 64 GiB OSDs on a larger cluster, edit `TUNE_CONFIGS[big-osd]` in `00-config.sh`.
 
-To target a larger cluster with the slide-matching 8 vCPU / 64 GiB OSDs, edit `TUNE_CONFIGS[big-osd]` in `00-config.sh`.
+## Limits of the test
 
----
+- **Scale.** The slide's claims are at 200 VMs. This test used 32 VMs. The direction of the result holds. The multiplier on another cluster differs.
+- **Workload.** 4 KiB mixed 70/30 random I/O is the case where OSD CPU matters most. Sequential or larger-block workloads show a smaller lift. A pure-read workload barely moves.
+- **Storage tier.** Only `rep3-virt` was tested. EC pools, CephFS and `rep2` give different magnitudes.
+- **C-state lever.** The slide's resources plus `cstate-off` variant cannot run on ROKS managed workers. These numbers match the slide's resources-only variant.
+- **Host memory.** The cluster has 384 GiB per host, so the test used 6 vCPU and 24 GiB per OSD instead of 8 vCPU and 64 GiB.
+- **SLA.** Neither config meets the 5 ms write p99 SLA at this density. Fewer VMs or more OSDs are needed to meet it.
 
-## Limitations and honest caveats
+## What the data supports
 
-- **Scale.** The slide's claims are at 200 VMs. This experiment was at 32 VMs. The 2.89× IOPS lift may be larger or smaller at higher VM counts. The qualitative direction (OSD CPU matters; bigger OSDs lift IOPS and reduce tail) should hold, but the absolute multiplier on a different cluster will differ.
-- **Workload.** This is 4 KiB mixed 70/30 random — intentionally the workload where OSD CPU matters most. A sequential or larger-block workload would show a smaller lift; a pure-read workload would barely move.
-- **Storage tier.** `rep3-virt` is 3-way replication on the OOB virtualization SC. EC pools, CephFS, and rep2 would each show different magnitudes — and we did not test those here.
-- **C-state lever not applied.** The slide's `RC` (resources + cstate-off) variant cannot run on ROKS managed workers. The numbers above are equivalent to the slide's `R` variant only. Adding C-state tuning on bare-metal hosts (e.g. szocp) would likely lift the numbers further, especially read p99.
-- **No 1 TiB host.** The slide's hosts had enough memory to run 8 vCPU × 64 GiB per OSD (512 GiB per host for OSDs alone). This cluster has 384 GiB per host, so we ran at 6 vCPU × 24 GiB per OSD. With more host memory, the lift could plausibly stretch further.
-- **Both still fail 5 ms SLA.** The 5 ms write-p99 SLA target is genuinely aggressive at this density — neither config meets it. The OSD-resource lever is real but not magical. To clear SLA, reduce density (scale-test mode) or increase OSD count (more workers).
+1. The override path for per-OSD resources in OCS operator 4.20 and later is `StorageCluster.spec.storageDeviceSets[i].resources`. `spec.resources.osd` is dropped in `getDaemonResources`.
+2. At 32 VMs on `rep3-virt` on this hardware, OSD CPU is the main limit on throughput and tail latency for 4 KiB mixed random workloads. Tripling per-OSD CPU raised IOPS and bandwidth 2.89 times, cut write p99 5 times (uncapped) or 1.95 times (rate-capped) and cut read p99 9.4 times (uncapped).
+3. The direction of the IBM ROVS result holds on ROKS bare metal. The magnitudes differ because the baselines differ and host capacity limits the OSD size.
+4. The suite mechanism works end to end: snapshot, apply, wait for convergence, workload, restore, wait for revert and report.
 
----
+The data does not show that `big-osd` is the right production size, because that depends on density, workload mix and SLA. It does not show that 8 vCPU and 64 GiB is needed or enough, that the lift scales linearly with VM count or QD, or that ODF 4.20.7 alone is affected. The `getDaemonResources` suppression exists in the OCS operator code at 4.18, 4.19 and main.
 
-## What this proves
+## Next steps
 
-Concrete, defensible claims supported by this data:
+- Run `--scale-test` with the `big-osd` config applied to find the VM count where write p99 first passes 5 ms.
+- Add `resourceProfile=performance` as a third comparison point (`balanced`, `performance` and `big-osd`).
+- Repeat on `szocp`, which has a MachineConfigPool for the `cstate-off` lever and more host memory.
+- Run smaller and larger block sizes to find where OSD CPU stops dominating.
+- Run the uncapped test with `--qd-list 1,2,4,8,16,32,64` for a full queue-depth curve.
 
-1. **The OCS-operator 4.20+ override path** for custom per-OSD resources is `StorageCluster.spec.storageDeviceSets[i].resources`, not `spec.resources.osd`. The latter is silently dropped in `getDaemonResources` (verified by reading the operator source).
-2. **At 32-VM density on rep3-virt** on this hardware, **OSD daemon CPU is the dominant throughput and tail-latency bottleneck** for 4 KiB mixed-random workloads. Tripling per-OSD CPU lifts:
-   - Aggregate IOPS **2.89×** (uncapped)
-   - Bandwidth **2.89×** (uncapped)
-   - Write p99 reduces by **5×** (uncapped) or **1.95×** (rate-capped)
-   - Read p99 reduces by **9.4×** (uncapped)
-3. **The IBM ROVS qualitative finding holds on production ROKS hardware.** The lift magnitudes differ from the slide because (a) the baselines differ and (b) host capacity limits the absolute knob position — but the direction of the result, and the workload-shape sensitivity, match.
-4. **The suite mechanism is verified end-to-end.** Snapshot → apply → wait for convergence → workload → restore → wait for revert → report. Cluster state is correctly restored on every exit path. Repeatable across runs without manual cleanup.
+Read [Test iothreads and Ceph settings on ODF](odf-ceph-tuning-followup-2026-06-06.md) for the next tuning test on the `big-osd` base.
 
-## What this does *not* prove
+## Where these come from
 
-- That `big-osd` (or any of these settings) is the right production sizing — that depends on per-cluster density, workload mix, and SLA targets, which the operator must determine for their environment.
-- That the slide's exact 8 vCPU / 64 GiB target is necessary or sufficient — it would lift this cluster further, but we couldn't fit it alongside the workload VMs on 3 workers.
-- That the lift scales linearly with VM count or QD. The slide's data at 200 VMs and QD-sweep 1→64 is needed to make that claim.
-- That ODF version 4.20.7 is uniquely affected. The `getDaemonResources` suppression has been in the OCS-operator code for at least several releases (4.18, 4.19, and main HEAD all share the pattern). The same fix would apply on older 4.x versions running on hosts that support the `storageDeviceSets` path.
-
----
-
-## Recommended follow-ups
-
-1. **Find the density ceiling under big-osd.** Run the suite's existing `--scale-test` mode with the `big-osd` config applied as a starting point (rather than the default OOB profile). Look for the VM count at which big-osd's write p99 first breaches 5 ms. Pairs nicely with the existing scale-test data on `default`.
-
-2. **Add `resourceProfile=performance` as a third comparison point.** Cleaner narrative for documentation: "balanced (OOB) vs performance (named ODF profile) vs big-osd (custom)". Single short run.
-
-3. **Repeat on `szocp`.** The self-managed OCP cluster (a) has a real MachineConfigPool, enabling the `cstate-off` lever, and (b) reportedly has more host memory headroom. Could run the slide-exact 8 vCPU / 64 GiB target there, plus the full D/C/R/RC matrix, on the same `mixed-70-30-rated` workload.
-
-4. **Try smaller-block and larger-block variants** to characterise where the OSD-CPU bottleneck dominates vs where the device throughput dominates. Hypothesis: 4 KiB shows the largest lift, 1 MiB shows the smallest.
-
-5. **Repeat the uncapped run with `--qd-list 1,2,4,8,16,32,64`** for a full QD curve. This is the slide's "consistent across QD 1–64" panel, which would visualise *where* the OSD CPU bottleneck kicks in.
-
----
-
-## Artefacts
-
-| Path | Contents |
-|---|---|
-| `results/tune-20260604-123923/` | Rate-capped run raw data (per-VM fio JSON + qd.csv + qd-summary.json) |
-| `results/tune-20260604-135830/` | Uncapped run raw data |
-| `reports/tune-sweep-rep3-virt-tune-20260604-123923.html` | Interactive HTML report (rate-capped) |
-| `reports/tune-sweep-rep3-virt-tune-20260604-135830.html` | Interactive HTML report (uncapped) |
-| `docs/superpowers/specs/2026-06-03-odf-tune-sweep-design.md` | Original design spec for the tune-sweep feature |
-| `docs/superpowers/plans/archive/2026-06-03-odf-tune-sweep.md` | Implementation plan that built the suite |
-| Git history `b678476..ea16c47` (main) | 22 commits implementing + correcting the tune-sweep mechanism |
+- Repository files `results/tune-20260604-123923/`, `results/tune-20260604-135830/` and the matching `reports/tune-sweep-*.html`. See `evidence/odf-osd-resource-tuning.md`.
+- [OCS operator `resources.go`](https://github.com/red-hat-storage/ocs-operator/blob/main/controllers/storagecluster/resources.go)
+- [Ceph hardware recommendations](https://docs.ceph.com/en/reef/start/hardware-recommendations/)

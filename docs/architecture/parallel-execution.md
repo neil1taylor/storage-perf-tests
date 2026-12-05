@@ -1,8 +1,32 @@
-# Parallel Execution
+# Run storage pool tests in parallel with 04-run-tests.sh
+
+Use the --parallel flag to run several storage pools at once. See how the script sets the pool count, isolates each pool, handles signals and resumes a run.
 
 [Back to Documentation Index](../index.md)
 
 This document explains how the `--parallel` flag in `04-run-tests.sh` dispatches multiple storage pools concurrently, how auto-scaling calculates the concurrency level, and how isolation, signal handling, and checkpointing work in parallel mode.
+
+![The dispatcher script starting one background worker for each of three storage pools, each worker running its VM groups one after another.](images/parallel-execution.drawio.svg)
+
+[Download the editable diagram](images/parallel-execution.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. 04-run-tests.sh --parallel
+2. Worker for pool rep2
+3. VM groups, one after another
+4. Worker for pool rep3
+5. VM groups, one after another
+6. Worker for pool ec-2-1
+7. VM groups, one after another
+
+## Terms used in this page
+
+- **Storage pool**: One test target in the suite, such as `rep3`, `ec-2-1` or a File CSI StorageClass. The unit of parallelism is the pool.
+- **VM group**: The VMs created for one combination of pool, VM size, PVC size and concurrency. All fio permutations for the group reuse these VMs.
+- **Background subshell**: A copy of the shell started with `&` that runs one pool while the main script keeps dispatching.
+- **Pending**: The Kubernetes state of a pod or VM that waits for the cluster to have free CPU or memory.
+- **Allocatable**: The CPU and memory on a node that Kubernetes can give to pods, after node reserves. The script reads `status.allocatable` from each worker.
+- **Checkpoint**: A file, `results/<run-id>.checkpoint`, with one line for each completed test. `--resume` skips those tests.
+- **Run ID**: The unique name of one run, formatted `perf-YYYYMMDD-HHMMSS`. It appears as `<run-id>` in paths on this page.
 
 ## Overview
 
@@ -35,7 +59,7 @@ Usage:
 ./04-run-tests.sh --parallel 3
 ```
 
-The unit of parallelism is the **pool** — all VM groups within a single pool still run sequentially (see [Intra-Pool Execution](#intra-pool-execution) below).
+The unit of parallelism is the **pool** — all VM groups within a single pool still run sequentially (see [Intra-Pool Execution](#intra-pool-execution)).
 
 ## Auto-Scaling
 
@@ -93,7 +117,7 @@ Key details:
 
 - **Job queue** — `jobs -rp` counts currently running background jobs. The `while` loop sleeps 2 seconds between checks, keeping the dispatch responsive without busy-waiting.
 - **PID tracking** — Every background PID is appended to the `pool_pids` array for the signal handler and final `wait`.
-- **Graceful completion** — `wait "${pid}" || true` prevents `set -e` from aborting if one pool fails. Per-pool errors are isolated (see below).
+- **Graceful completion** — `wait "${pid}" || true` prevents `set -e` from aborting if one pool fails. Per-pool errors are isolated (see [Error Isolation](#error-isolation)).
 
 ## Per-Pool Isolation
 
@@ -106,7 +130,7 @@ results/<run-id>/<pool-name>/pool.log
 This keeps the main terminal clean — only the dispatch log messages appear on the console. To follow a specific pool's progress during a run:
 
 ```bash
-tail -f results/perf-20260215-120000/rep3/pool.log
+tail -f results/<run-id>/rep3/pool.log
 ```
 
 ### Error Isolation
@@ -160,7 +184,7 @@ A **second Ctrl+C** during cleanup exits immediately (the inner trap replaces th
 
 ## Checkpoint and Resume
 
-Parallel pools share a single append-only checkpoint file:
+Parallel pools share one append-only checkpoint file. Replace `<run-id>` with the run ID, formatted `perf-YYYYMMDD-HHMMSS`:
 
 ```
 results/<run-id>.checkpoint
@@ -171,7 +195,7 @@ Each line records a completed test key (`pool:size:pvc:conc:profile:bs`). Since 
 When resuming a parallel run:
 
 ```bash
-./04-run-tests.sh --parallel --resume perf-20260215-120000
+./04-run-tests.sh --parallel --resume <run-id>
 ```
 
 The checkpoint file is loaded before pool dispatch. Each pool's `run_single_pool()` checks `is_test_completed()` before every test and skips completed ones. Entire VM groups are skipped when all their permutations are already checkpointed, avoiding unnecessary VM creation.
@@ -210,9 +234,15 @@ Result collection within a VM group is parallelized (each VM writes to a unique 
 
 For the full breakdown of how VM groups and permutations work, see [Test Matrix Explained](test-matrix-explained.md).
 
-## Next Steps
+## Next steps
 
 - [Test Matrix Explained](test-matrix-explained.md) — VM groups, permutations, and the checkpoint system
 - [Project Architecture](project-architecture.md) — Overall design, script pipeline, and library functions
 - [Running Tests](../guides/running-tests.md) — Practical guide to executing tests
 - [Configuration Reference](../guides/configuration-reference.md) — All tunables in `00-config.sh`
+
+## Where these come from
+
+- Repository files: `04-run-tests.sh` (function `calculate_max_parallel_pools`, dispatch loop, `cleanup_on_exit`), `lib/vm-helpers.sh`, `lib/wait-helpers.sh`
+- [Kubernetes: components](https://kubernetes.io/docs/concepts/overview/components/)
+- [Kubernetes: pods](https://kubernetes.io/docs/concepts/workloads/pods/)

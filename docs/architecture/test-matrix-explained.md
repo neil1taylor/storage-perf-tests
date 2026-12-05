@@ -1,8 +1,33 @@
-# Test Matrix Explained
+# Count and filter the storage test suite's test matrix
+
+The matrix has six dimensions: pool, VM size, PVC size, concurrency, fio profile and block size. See how VMs are reused, counts add up and modes shrink the run.
 
 [Back to Index](../index.md)
 
 This page explains the 6-dimensional test matrix at the core of `04-run-tests.sh` — what it iterates, how VMs are reused, how permutations are counted, and how quick mode reduces the matrix.
+
+![The six matrix dimensions as two rows: pool, VM size, PVC size and concurrency form the outer loop that creates VMs; fio profile and block size form the inner loop that reuses them.](images/test-matrix-explained.drawio.svg)
+
+[Download the editable diagram](images/test-matrix-explained.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. Storage pool (dimension 1)
+2. VM size (dimension 2)
+3. PVC size (dimension 3)
+4. Concurrency (dimension 4)
+5. VMs created once per group
+6. fio profile (dimension 5)
+7. Block size (dimension 6)
+8. Results for each permutation
+
+## Terms used in this page
+
+- **Permutation**: One test: a fixed value for each of the six dimensions.
+- **Outer loop**: Dimensions 1 to 4. Each combination creates a VM group once.
+- **Inner loop**: Dimensions 5 and 6. Each combination runs fio in the VMs that already exist.
+- **Fixed block-size profile**: A profile whose jobs set their own block sizes (`db-oltp`, `app-server`, `data-pipeline`). Its block-size value is `native` and it runs once.
+- **Concurrency**: The number of VMs that run fio at the same time against one pool.
+- **Checkpoint**: A file that records completed tests so `--resume` can skip them.
+- **Run ID**: The unique name of one run, formatted `perf-YYYYMMDD-HHMMSS`.
 
 ## The Six Dimensions
 
@@ -26,7 +51,7 @@ The first (profile × block_size) permutation in each group runs via cloud-init 
 
 | # | Dimension | Default Values | Count | Purpose |
 |---|-----------|---------------|-------|---------|
-| 1 | **Storage Pool** | rep3, rep3-virt, rep3-enc, cephfs-rep3, rep2, cephfs-rep2, ec-2-1, ec-3-1, ec-2-2, ec-4-2, + File CSI + Block CSI + Pool CSI | ~14 | Compare storage backends |
+| 1 | **Storage Pool** | rep3, rep3-virt, rep3-enc, cephfs-rep3, rep2, rep1, cephfs-rep2, ec-2-1, ec-3-1, ec-2-2, ec-4-2, + File CSI + Block CSI + Pool CSI | 11 ODF plus the CSI pools found | Compare storage backends |
 | 2 | **VM Size** | small (2/4Gi), medium (4/8Gi), large (8/16Gi) | 3 | Measure CPU/memory impact on I/O |
 | 3 | **PVC Size** | 150Gi, 500Gi, 1000Gi | 3 | Measure volume size impact on I/O |
 | 4 | **Concurrency** | 1, 5, 10 VMs | 3 | Measure contention and scalability |
@@ -54,7 +79,7 @@ Total = pools × vm_sizes × pvc_sizes × concurrency × (
 )
 ```
 
-With default values (10 ODF + 3 File CSI + Pool CSI = ~14 pools on BM; VSI adds Block CSI):
+The ODF list in `00-config.sh` has 11 pools. The CSI pools depend on the StorageClasses the cluster has. As an example, take 14 pools:
 
 ```
 Variable-BS: 3 profiles × 3 block sizes = 9
@@ -66,7 +91,7 @@ Total = 14 pools × 3 vm_sizes × 3 pvc_sizes × 3 concurrency × 12
       = 4,536 test permutations
 ```
 
-With 10 ODF pools only: 10 × 3 × 3 × 3 × 12 = 3,240 permutations.
+With the 11 ODF pools only: 11 × 3 × 3 × 3 × 12 = 3,564 permutations.
 
 **Note:** ec-3-1 and ec-2-2 (need 4 hosts) and ec-4-2 (needs 6 hosts) are included in the config but automatically skipped on clusters with fewer OSD hosts. CephFS pools (`cephfs-rep2`) may also be skipped if the ODF version limits to one CephFilesystem per cluster. The actual pool count depends on your cluster topology.
 
@@ -267,7 +292,7 @@ results/<run-id>.checkpoint
 Each line contains a test key in the format `pool:vm_size:pvc_size:concurrency:profile:block_size`. To resume an interrupted run:
 
 ```bash
-./04-run-tests.sh --resume perf-20260214-103000
+./04-run-tests.sh --resume <run-id>
 ```
 
 Resume behavior:
@@ -291,9 +316,14 @@ A second Ctrl+C during cleanup exits immediately.
 
 Results collected before the interruption are preserved in the `results/` directory. The checkpoint file records all completed tests, enabling `--resume` to pick up where you left off.
 
-## Next Steps
+## Next steps
 
 - [fio Profiles Reference](fio-profiles-reference.md) — What each profile tests
 - [Parallel Execution](parallel-execution.md) — Running multiple pools concurrently
 - [Project Architecture](project-architecture.md) — Overall design and libraries
 - [Running Tests](../guides/running-tests.md) — Practical guide to execution
+
+## Where these come from
+
+- Repository files: `00-config.sh` (`VM_SIZES`, `PVC_SIZES`, `CONCURRENCY_LEVELS`, `FIO_PROFILES`, `FIO_BLOCK_SIZES`, `FIO_FIXED_BS_PROFILES`, `ODF_POOLS`), `04-run-tests.sh` (mode overrides), `lib/vm-helpers.sh`, `CLAUDE.md` (rank-mode duration estimate)
+- [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)

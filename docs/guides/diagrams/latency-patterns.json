@@ -1,0 +1,95 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "Four storage backends, four latency shapes",
+ "legend": [
+  "Bold: the four latency profiles",
+  "1  Ceph RBD replicated",
+  "2  CephFS",
+  "3  IBM Cloud File and Pool CSI (NFS)",
+  "4  Ceph RBD erasure coded"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "vm",
+   "icon": "VirtualServer",
+   "label": "Test VM\nfio at 4k random",
+   "x": 100,
+   "y": 420
+  },
+  {
+   "id": "rbd",
+   "icon": "CephPool",
+   "label": "Ceph RBD replicated\nread under 1 ms, write 36-87 ms",
+   "x": 620,
+   "y": 190,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "cfs",
+   "icon": "CephPool",
+   "label": "CephFS\nwrite p99 13-377 ms",
+   "x": 620,
+   "y": 350,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "nfs",
+   "icon": "FileStorage",
+   "label": "IBM Cloud File and Pool CSI\nread 2-128 ms, write 5-130 ms",
+   "x": 620,
+   "y": 510,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "ec",
+   "icon": "CephPool",
+   "label": "Ceph RBD erasure coded\nread 5-10 ms, write 100-170 ms",
+   "x": 620,
+   "y": 670,
+   "new": true,
+   "callout": 4
+  }
+ ],
+ "edges": [
+  {
+   "from": "vm",
+   "to": "rbd",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "vm",
+   "to": "cfs",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "vm",
+   "to": "nfs",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "vm",
+   "to": "ec",
+   "exit": "right",
+   "entry": "left"
+  }
+ ],
+ "frames": [
+  {
+   "id": "fr",
+   "type": "cloud",
+   "label": "ROKS cluster",
+   "x": 40,
+   "y": 160,
+   "w": 720,
+   "h": 640
+  }
+ ]
+}
