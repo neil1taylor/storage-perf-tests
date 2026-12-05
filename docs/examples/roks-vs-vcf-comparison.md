@@ -28,7 +28,7 @@ Both platforms tested with matched parameters for a fair comparison:
 
 **Absolute values across platforms are directly comparable.**
 
-**ROKS note:** RBD pools use `volumeMode: Block` PVCs, giving QEMU direct block device passthrough (`host_device` + `aio=native`). This eliminates the `disk.img` file indirection that previously caused a 48x write penalty with `volumeMode: Filesystem`. See the [ODF Write Latency Investigation](../../reports/odf-write-latency-investigation.md) for the earlier `volumeMode` fix.
+**ROKS note:** RBD pools use `volumeMode: Block` PVCs, giving QEMU direct block device passthrough (`host_device` + `aio=native`). This eliminates the `disk.img` file indirection that previously caused a 48x write penalty with `volumeMode: Filesystem`. See the ODF Write Latency Investigation for the earlier `volumeMode` fix.
 
 ## Storage Mapping
 
