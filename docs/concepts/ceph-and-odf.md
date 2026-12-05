@@ -1,4 +1,6 @@
-# Ceph and ODF
+# Understand how Ceph and ODF store data on ROKS
+
+Learn how Ceph stores data, how ODF runs it on a ROKS cluster, and why pool type, replica count and placement group settings change the benchmark results.
 
 [Back to Index](../index.md)
 
@@ -78,12 +80,12 @@ A **replicated pool** stores N copies of every object:
          replication size = 3
 ```
 
-**Pros:**
+Pros:
 - Simple and fast reads (read from any copy)
 - Fast recovery (just copy from surviving replicas)
 - Predictable latency
 
-**Cons:**
+Cons:
 - Storage overhead is high: rep3 uses 3x raw storage per byte of usable data
 
 ### Erasure-Coded Pools
@@ -251,9 +253,9 @@ These default StorageClasses are what most workloads use. Our test suite creates
 
 The ODF operator supports three resource allocation profiles that control CPU and memory reserved for Ceph daemons (OSDs, MONs, MGR, MDS, RGW):
 
-- **Lean** — Minimum resource allocation. Suitable for resource-constrained environments but not recommended for performance testing, as Ceph daemons may CPU-throttle under heavy I/O.
+- **Lean** — Minimum resource allocation. Suitable for resource-constrained environments but unsuitable for performance testing, as Ceph daemons may CPU-throttle under heavy I/O.
 - **Balanced** — The default on ROKS. Adequate for general-purpose workloads.
-- **Performance** — Recommended for this test suite. Allocates significantly more CPU and memory to Ceph daemons, reducing the risk of daemon-side bottlenecks during benchmarks.
+- **Performance** — Used for this test suite. Allocates significantly more CPU and memory to Ceph daemons, reducing the risk of daemon-side bottlenecks during benchmarks.
 
 The profile is selected during StorageSystem creation via the **Configure Performance** screen in the OpenShift web console. The resource requirements shown on that screen are dynamically computed based on your cluster's OSD count — clusters with more NVMe drives (and therefore more OSD daemons) require proportionally more resources.
 

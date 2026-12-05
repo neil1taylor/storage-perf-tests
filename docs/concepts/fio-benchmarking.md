@@ -1,4 +1,6 @@
-# fio Benchmarking
+# Understand how fio measures storage performance
+
+Learn the fio parameters, I/O patterns, output metrics and job file format the test suite uses to measure IOPS, bandwidth and latency on each storage pool.
 
 [Back to Index](../index.md)
 
@@ -20,7 +22,7 @@ These are the parameters used throughout this project. All are configured in `00
 
 ### I/O Engine (`ioengine`)
 
-The method fio uses to submit I/O operations. This project uses **libaio** (Linux native asynchronous I/O), which allows fio to submit multiple I/O requests without waiting for each to complete. This is the recommended engine for benchmarking modern storage.
+The method fio uses to submit I/O operations. This project uses **libaio** (Linux native asynchronous I/O), which allows fio to submit multiple I/O requests without waiting for each to complete. This is the usual engine for benchmarking modern storage.
 
 ### Block Size (`bs`)
 

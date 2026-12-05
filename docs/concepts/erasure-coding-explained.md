@@ -1,4 +1,6 @@
-# Erasure Coding Explained
+# Understand erasure coding and replication in Ceph pools
+
+Learn how erasure coding protects data with parity chunks, how it compares with replication, and why EC pools write more slowly in the benchmarks.
 
 [Back to Index](../index.md)
 

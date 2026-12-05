@@ -1,4 +1,6 @@
-# Kubernetes Basics
+# Learn the Kubernetes concepts the storage tests use
+
+Learn the Kubernetes objects the test suite relies on: clusters, nodes, pods, namespaces, labels and the controllers that run the benchmarks.
 
 [Back to Index](../index.md)
 

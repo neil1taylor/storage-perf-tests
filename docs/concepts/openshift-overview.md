@@ -1,4 +1,6 @@
-# OpenShift Overview
+# Learn how OpenShift on IBM Cloud ROKS runs the tests
+
+Learn how OpenShift extends Kubernetes, what Operators do, what IBM Cloud ROKS adds, and why the suite runs on a ROKS cluster with bare metal workers.
 
 [Back to Index](../index.md)
 
