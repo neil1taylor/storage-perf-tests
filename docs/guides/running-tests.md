@@ -31,6 +31,7 @@ This page walks through running the test suite step by step, explaining what eac
 - **PVC (PersistentVolumeClaim)**: a request for a volume. Kubernetes creates the volume from the StorageClass the claim names.
 - **QD (queue depth)**: the number of I/O requests a test keeps in flight at once.
 - **KubeVirt**: the open-source project behind OpenShift Virtualization. It runs virtual machines as pods.
+- **`<RUN_ID>`, `<BASELINE_ID>`, `<CANDIDATE_ID>`**: placeholders for run IDs. Replace each with the ID that your own run printed. The baseline is the run you compare against; the candidate is the run you changed.
 
 ## Before you begin
 
@@ -53,7 +54,7 @@ What it does:
 
 Expected output:
 ```
-[config] Run ID: perf-20260214-103000
+[config] Run ID: perf-<date>-<time>
 [INFO] Creating CephBlockPool: perf-test-rep2 (replicated, size=2)
 [INFO] Creating StorageClass: perf-test-sc-rep2
 [INFO] Creating CephBlockPool: perf-test-ec-2-1 (erasurecoded, k=2, m=1)
@@ -231,7 +232,7 @@ The `--filter` and `--exclude` flags use a 6-field colon-separated pattern: `poo
 ### Resuming an Interrupted Run
 
 ```bash
-./04-run-tests.sh --resume perf-20260214-103000
+./04-run-tests.sh --resume <RUN_ID>
 ```
 
 Resumes a previously interrupted run by skipping tests that already completed. The test suite writes a checkpoint file (`results/<run-id>.checkpoint`) after each successful test. When resumed, completed tests are loaded from the checkpoint and skipped automatically. See [Interrupting a Test](#interrupting-a-test) below.
@@ -254,7 +255,7 @@ VMs are created once per (pool × vm_size × pvc_size × concurrency) group and 
 Progress is logged with test numbering:
 ```
 [INFO] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-[INFO] Test 42/480: pool=rep3 vm=small pvc=150Gi conc=1 profile=random-rw bs=4k
+[INFO] [rep3] Test <n>/<total>: vm=small pvc=150Gi conc=1 profile=random-rw bs=4k
 [INFO] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
 
@@ -288,7 +289,7 @@ A second **Ctrl+C** during cleanup exits immediately.
 Results collected before the interruption are preserved. A checkpoint file (`results/<run-id>.checkpoint`) records each completed test, so you can resume exactly where you left off:
 
 ```bash
-./04-run-tests.sh --resume perf-20260214-103000
+./04-run-tests.sh --resume <RUN_ID>
 ```
 
 Alternatively, re-run with `--pool` to test only the pools you missed.
@@ -305,11 +306,7 @@ What it does:
 - Extracts key metrics (IOPS, bandwidth, average latency, p99 latency) for reads and writes
 - Produces an aggregated CSV file in `reports/`
 
-Expected output:
-```
-[INFO] Aggregating results into reports/perf-20260214-103000-results.csv
-[INFO] CSV generated: reports/perf-20260214-103000-results.csv (2847 rows)
-```
+The script logs how many fio JSON files it found and how many are valid. It writes `reports/results-<RUN_ID>.csv` and `reports/summary-<RUN_ID>.csv`, then prints a quick overview of the summary.
 
 **Duration:** A few seconds to a minute, depending on result count.
 
@@ -326,12 +323,7 @@ What it does:
   2. **Markdown Summary** — Text tables with key metrics
   3. **XLSX Workbook** — Excel file with raw data and summary charts (requires `openpyxl`; skipped with a warning if not installed)
 
-Expected output:
-```
-[INFO] Generating Markdown report: reports/perf-20260214-103000-report.md
-[INFO] Generating HTML dashboard: reports/perf-20260214-103000-dashboard.html
-[INFO] Generating XLSX workbook: reports/perf-20260214-103000-report.xlsx
-```
+The script lists the files it wrote: `reports/report-<RUN_ID>.md`, `reports/report-<RUN_ID>.html` and, when `openpyxl` and the summary CSV are present, `reports/report-<RUN_ID>.xlsx`.
 
 **Duration:** A few seconds.
 
@@ -340,7 +332,7 @@ Open the HTML dashboard in a browser for the best analysis experience. See [Unde
 ### Comparing Two Runs
 
 ```bash
-./06-generate-report.sh --compare perf-20260214-103000 perf-20260215-080000
+./06-generate-report.sh --compare <BASELINE_ID> <CANDIDATE_ID>
 ```
 
 Generates a comparison HTML dashboard showing the percentage delta between two runs for all metrics. Useful for A/B testing storage configuration changes, firmware updates, or tuning adjustments. See [Understanding Results — Comparison Reports](understanding-results.md#comparison-reports) for details. For the full workflow including prerequisites, interpretation, and typical patterns, see [Comparing Runs](comparing-runs.md).
@@ -403,7 +395,7 @@ Shows what would be deleted without actually deleting anything. Always run this 
 ```bash
 ./04-run-tests.sh                    # Interrupted after 6 hours (Ctrl+C)
 # ...later...
-./04-run-tests.sh --resume perf-20260214-103000  # Picks up where it left off
+./04-run-tests.sh --resume <RUN_ID>  # Picks up where it left off
 ./05-collect-results.sh
 ./06-generate-report.sh
 ```
@@ -422,12 +414,12 @@ Shows what would be deleted without actually deleting anything. Always run this 
 
 ```bash
 # Run 1: baseline
-./run-all.sh --quick                 # Run ID: perf-20260214-103000
+./run-all.sh --quick                 # Run ID: <BASELINE_ID>
 # ...make a config change (e.g., tune imageFeatures)...
 # Run 2: with changes
-./run-all.sh --quick --skip-setup    # Run ID: perf-20260215-080000
+./run-all.sh --quick --skip-setup    # Run ID: <CANDIDATE_ID>
 # Compare
-./06-generate-report.sh --compare perf-20260214-103000 perf-20260215-080000
+./06-generate-report.sh --compare <BASELINE_ID> <CANDIDATE_ID>
 ```
 
 ### StorageClass Ranking
@@ -454,9 +446,15 @@ Shows what would be deleted without actually deleting anything. Always run this 
 # Sends a Slack message when the pipeline completes
 ```
 
-## Next Steps
+## Next steps
 
 - [Understanding Results](understanding-results.md) — How to read and analyze the output
 - [Comparing Runs](comparing-runs.md) — End-to-end comparison workflow
 - [Troubleshooting](troubleshooting.md) — What to do when things go wrong
 - [Test Matrix Explained](../architecture/test-matrix-explained.md) — Deep dive into the test loop
+
+## Where these come from
+
+- The steps follow the scripts `01-setup-storage-pools.sh` to `07-cleanup.sh` and `run-all.sh` in this repository.
+- fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
+- Red Hat OpenShift Data Foundation documentation: [https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)

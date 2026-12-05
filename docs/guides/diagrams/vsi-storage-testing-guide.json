@@ -1,0 +1,79 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "Three storage paths on a VSI worker",
+ "legend": [
+  "Bold: the three backends a VSI cluster can test",
+  "1  ODF Ceph RBD on IBM Cloud Block volumes, replicated over the VPC network",
+  "2  IBM Cloud Block volume attached directly",
+  "3  IBM Cloud File share, 500 to 3,000 IOPS per share"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "vm",
+   "icon": "VirtualServer",
+   "label": "Test VM on a VSI worker\nbandwidth set by profile",
+   "x": 100,
+   "y": 350
+  },
+  {
+   "id": "odf",
+   "icon": "CephOSD",
+   "label": "ODF Ceph RBD\n2 to 3 network hops",
+   "x": 620,
+   "y": 190,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "blk",
+   "icon": "BlockVolume",
+   "label": "Block CSI direct\n1 network hop",
+   "x": 620,
+   "y": 350,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "nfs",
+   "icon": "FileStorage",
+   "label": "File CSI over NFS\n1 network hop",
+   "x": 620,
+   "y": 510,
+   "new": true,
+   "callout": 3
+  }
+ ],
+ "edges": [
+  {
+   "from": "vm",
+   "to": "odf",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "vm",
+   "to": "blk",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "vm",
+   "to": "nfs",
+   "exit": "right",
+   "entry": "left"
+  }
+ ],
+ "frames": [
+  {
+   "id": "fr",
+   "type": "vpc",
+   "label": "IBM Cloud VPC",
+   "x": 40,
+   "y": 160,
+   "w": 720,
+   "h": 480
+  }
+ ]
+}

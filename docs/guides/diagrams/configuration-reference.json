@@ -1,0 +1,76 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Settings in 00-config.sh",
+ "legend": [
+  "Bold: covered in this reference",
+  "1  Variables that override a default",
+  "2  The file that holds every default"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "env",
+   "icon": "Code",
+   "label": "Environment variables\nset before a run",
+   "x": 100,
+   "y": 200,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "cfg",
+   "icon": "Code",
+   "label": "00-config.sh\ndefaults and arrays",
+   "x": 100,
+   "y": 390,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "sc",
+   "icon": "Code",
+   "label": "Suite scripts 01 to 10\nand run-all.sh",
+   "x": 460,
+   "y": 295
+  },
+  {
+   "id": "rs",
+   "icon": "FileStorage",
+   "label": "results/ and reports/\noutput of a run",
+   "x": 800,
+   "y": 295
+  }
+ ],
+ "edges": [
+  {
+   "from": "env",
+   "to": "sc",
+   "label": "override",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "cfg",
+   "to": "sc",
+   "label": "source",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "sc",
+   "to": "rs"
+  }
+ ],
+ "frames": [
+  {
+   "id": "fr",
+   "type": "cloud",
+   "label": "Your workstation, test suite checkout",
+   "x": 40,
+   "y": 160,
+   "w": 900,
+   "h": 360
+  }
+ ]
+}

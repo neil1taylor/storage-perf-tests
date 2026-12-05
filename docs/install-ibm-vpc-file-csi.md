@@ -1,17 +1,55 @@
-# Installing IBM VPC File CSI Driver on Self-Managed OpenShift
+# Install the VPC File CSI driver on self-managed OpenShift
 
-This guide covers installing the IBM Cloud VPC File CSI driver (`vpc.file.csi.ibm.io`) on a self-managed OpenShift cluster running on IBM Cloud VPC infrastructure (not ROKS/IKS).
+Install the IBM Cloud VPC File CSI driver on self-managed OpenShift on IBM Cloud VPC, then create a claim that confirms the driver provisions a file share.
 
-**Source repo:** https://github.com/IBM/ibm-vpc-file-csi-driver
+[Back to Documentation Index](index.md)
 
----
+This page installs the `vpc.file.csi.ibm.io` driver by hand on an OpenShift cluster that runs on IBM Cloud VPC infrastructure but is not a managed ROKS or IKS cluster. A managed ROKS or IKS cluster uses the IBM Cloud add-on instead of this method.
 
-## Prerequisites
+By the end of this guide you will have:
+
+- labelled nodes that carry the VPC instance ID and a `providerID` the driver can read;
+- the driver's controller and node pods running in `kube-system`;
+- IBM Cloud File StorageClasses, and a test claim that provisions a VPC file share.
+
+![Self-managed OpenShift cluster on IBM Cloud VPC with labelled nodes, a Kustomize overlay, an SCC, an image pull secret, the driver pods and the StorageClasses, each in bold and numbered in the order this guide sets them up. A grey VPC file share is created for each claim.](images/install-ibm-vpc-file-csi.drawio.svg)
+
+[Download the editable diagram](images/install-ibm-vpc-file-csi.drawio.svg). Bold labels are set up in this guide; the grey label is created by the driver when a claim is made.
+
+1. Labelled nodes with a `providerID` (Step 3).
+2. The Kustomize overlay with the API key, cluster and VPC details, and image references (Step 4).
+3. The SecurityContextConstraints for the node DaemonSet (Step 5).
+4. The image pull secret `icr-io-secret` (Step 6).
+5. The controller and node pods, deployed in Step 7 and checked in Step 8.
+6. The `ibmc-vpc-file-*` StorageClasses that the deploy script creates (Step 7).
+
+## Terms used in this guide
+
+- **CSI (Container Storage Interface)**: the standard API that lets Kubernetes create and attach volumes on a storage backend.
+- **VPC File CSI driver**: the IBM Cloud driver (`vpc.file.csi.ibm.io`) that creates and mounts IBM Cloud VPC file shares for Kubernetes claims. A share is a managed NFS file system.
+- **Self-managed OpenShift**: an OpenShift cluster that you install and run yourself on IBM Cloud VPC virtual servers or bare metal servers, as opposed to the managed ROKS service.
+- **StorageClass**: a Kubernetes object that says which storage backend and settings to use when a volume is requested.
+- **PVC (PersistentVolumeClaim)**: a request for a volume. Kubernetes creates the volume from the StorageClass the claim names.
+- **`providerID`**: the node field `spec.providerID`. The driver reads the VPC instance ID from it.
+- **Kustomize**: a tool that builds Kubernetes manifests from a base plus patches. The driver's deploy script uses it.
+- **SCC (SecurityContextConstraints)**: the OpenShift object that allows a pod to run with extra privileges. The node pods run privileged.
+- **dp2 profile**: the IBM Cloud file share profile that sets IOPS for a share. It limits IOPS to about 25 per GB of size.
+- **NFS (Network File System)**: the protocol the file shares use. It runs on TCP port 2049.
+
+The steps use these placeholders. Replace each one once and keep the value.
+
+- `<account-id>`, `<resource-group-id>`, `<vpc-id>`, `<region>`, `<zone>`: the IDs and names that Step 1 reads.
+- `<instance-id>`: the VPC instance ID of one node.
+- `<infra-name>`: the cluster infrastructure name from Step 1.
+- `<node-name>`: the name of one OpenShift node.
+- `<iam-api-key>`: the IAM API key that you create under Before you begin.
+
+## Before you begin
 
 ### Cluster Requirements
 
 - OpenShift cluster running on **IBM Cloud VPC** infrastructure (not Classic)
-- For managed ROKS/IKS clusters, use the IBM Cloud addon instead — do NOT use this manual method
+- A managed ROKS or IKS cluster uses the IBM Cloud add-on instead of this manual method
 
 ### Tools
 
@@ -77,9 +115,9 @@ Record these — you'll need them in Steps 3 and 4.
 
 ---
 
-## Step 2: Build the Container Image
+## Step 2: Choose the container image
 
-Pre-built images are available on IBM Cloud Container Registry. No build step needed.
+Pre-built images are available on IBM Cloud Container Registry, so no build step is needed.
 
 The latest release image is:
 
@@ -131,7 +169,7 @@ This applies the following labels per node:
 | `ibm-cloud.kubernetes.io/vpc-instance-id` | `0717_abc123...` |
 | `ibm-cloud.kubernetes.io/worker-id` | (can be blank for self-managed) |
 
-**Verify:**
+Verify the labels:
 
 ```bash
 oc get nodes --show-labels | grep "ibm-cloud.kubernetes.io/vpc-instance-id"
@@ -147,7 +185,7 @@ The required format is:
 ibm://<account-id>///<cluster-infra-name>/<instance-id>
 ```
 
-Example: `ibm://3cfdf229dfeb4afb8bf3f1067a9003e3///szocp-vsmz2/0787-624a7cb5-235a-44ac-849d-7789859f6e5c`
+Example: `ibm://<account-id>///<infra-name>/<instance-id>`
 
 Get the values:
 
@@ -537,3 +575,14 @@ oc get secret -n kube-system storage-secret-store
 bash ./deploy/kubernetes/delete-vpc-file-csi-driver.sh
 oc delete scc ibm-vpc-file-scc
 ```
+
+## Next steps
+
+- [Run the storage performance test suite on ROKS](guides/running-tests.md) discovers the `ibmc-vpc-file-*` StorageClasses and tests them.
+- [Look up every 00-config.sh setting for the test suite](guides/configuration-reference.md) lists the File CSI settings.
+
+## Where these come from
+
+- Driver source and deploy scripts: [https://github.com/IBM/ibm-vpc-file-csi-driver](https://github.com/IBM/ibm-vpc-file-csi-driver)
+- Red Hat OpenShift on IBM Cloud documentation: [https://cloud.ibm.com/docs/openshift](https://cloud.ibm.com/docs/openshift)
+- Kubernetes StorageClasses: [https://kubernetes.io/docs/concepts/storage/storage-classes/](https://kubernetes.io/docs/concepts/storage/storage-classes/)

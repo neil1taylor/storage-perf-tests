@@ -12,6 +12,13 @@ This page explains how to extend the test suite — adding storage pools, creati
 - Create a custom fio profile.
 - Change VM sizes, image, concurrency, timeouts and PVC sizes.
 
+![00-config.sh and a new fio profile are edited; 01-setup-storage-pools.sh creates the pool and StorageClass, and 04-run-tests.sh runs the VMs with fio.](images/customization.drawio.svg)
+
+[Download the editable diagram](images/customization.drawio.svg). Bold labels are the files you edit in this guide; grey labels are the scripts that read them.
+
+1. The settings file: storage pools, VM sizes, VM image, concurrency, timeouts and PVC sizes.
+2. A new fio profile in the fio-profiles folder.
+
 ## Terms used in this guide
 
 - **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It runs Ceph on the cluster's workers and exposes the storage through StorageClasses.
@@ -304,8 +311,15 @@ declare -a PVC_SIZES=( "150Gi" "500Gi" "1000Gi" "2000Gi" )
 
 Larger PVCs may exhibit different performance characteristics (striping across more OSDs). Ensure your cluster has sufficient storage capacity. The minimum PVC size must be at least 120Gi to satisfy the IBM Cloud File dp2 profile's IOPS-per-GB ratio for the 3000-IOPS StorageClass.
 
-## Next Steps
+## Next steps
 
 - [Configuration Reference](configuration-reference.md) — Full parameter documentation
 - [fio Profiles Reference](../architecture/fio-profiles-reference.md) — Existing profile details
 - [Template Rendering](../architecture/template-rendering.md) — How templates are assembled
+
+## Where these come from
+
+- Ceph pools: [https://docs.ceph.com/en/latest/rados/operations/pools/](https://docs.ceph.com/en/latest/rados/operations/pools/)
+- fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
+- KubeVirt user guide: [https://kubevirt.io/user-guide/](https://kubevirt.io/user-guide/)
+- The arrays and scripts that this page edits are `00-config.sh`, `01-setup-storage-pools.sh` and `fio-profiles/` in this repository.

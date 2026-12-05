@@ -1,0 +1,80 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Extend the test suite",
+ "legend": [
+  "Bold: edited in this guide",
+  "1  Settings file: pools, VM sizes, concurrency, timeouts, PVC sizes",
+  "2  New fio profile"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "cfg",
+   "icon": "Code",
+   "label": "00-config.sh\nODF_POOLS, VM_SIZES, arrays",
+   "x": 100,
+   "y": 200,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "fio",
+   "icon": "Code",
+   "label": "fio-profiles/\nmy-workload.fio",
+   "x": 100,
+   "y": 390,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "s01",
+   "icon": "Code",
+   "label": "01-setup-storage-pools.sh\ncreates pool and StorageClass",
+   "x": 470,
+   "y": 200
+  },
+  {
+   "id": "s04",
+   "icon": "Code",
+   "label": "04-run-tests.sh\nruns the VMs and fio",
+   "x": 800,
+   "y": 295
+  }
+ ],
+ "edges": [
+  {
+   "from": "cfg",
+   "to": "s01"
+  },
+  {
+   "from": "s01",
+   "to": "s04",
+   "exit": "right",
+   "entry": "top",
+   "waypoints": [
+    [
+     864,
+     224
+    ]
+   ]
+  },
+  {
+   "from": "fio",
+   "to": "s04",
+   "exit": "right",
+   "entry": "left"
+  }
+ ],
+ "frames": [
+  {
+   "id": "fr",
+   "type": "cloud",
+   "label": "Your workstation, test suite checkout",
+   "x": 40,
+   "y": 160,
+   "w": 900,
+   "h": 360
+  }
+ ]
+}

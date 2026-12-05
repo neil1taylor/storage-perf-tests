@@ -91,7 +91,7 @@ The last two values need some explanation:
 
 - **`deviceClass`** — Ceph classifies each OSD's underlying drive as `ssd` or `hdd`. When you create a pool, you specify which class to use. This ensures your pool's data lands on the right type of drive. On ROKS bare metal, all NVMe drives are classified as `ssd`.
 
-- **`failureDomain`** — Controls how Ceph distributes copies of your data. With `failureDomain: host`, each copy must land on a different worker node. With `failureDomain: rack`, each copy lands on a different rack. The goal is to survive hardware failures — if one host/rack goes down, the other copies are still available. Your custom pool should use the same `failureDomain` as the OOB pool. See [Failure Domains and Topology](../concepts/failure-domains-and-topology.md) for a deep dive on failure domain options, CRUSH placement, and ROKS rack topology.
+- **`failureDomain`** — Controls how Ceph distributes copies of your data. With `failureDomain: host`, each copy must land on a different worker node. With `failureDomain: rack`, each copy lands on a different rack. The goal is to survive hardware failures — if one host/rack goes down, the other copies are still available. Your custom pool needs the same `failureDomain` as the OOB pool. See [Failure Domains and Topology](../concepts/failure-domains-and-topology.md) for a deep dive on failure domain options, CRUSH placement, and ROKS rack topology.
 
 This information determines what pool configurations are possible:
 
@@ -232,14 +232,14 @@ oc get cephblockpool my-custom-pool -n openshift-storage -o jsonpath='{.status.p
 
 # 2. PG count is reasonable (not stuck at 1)
 oc exec -n openshift-storage ${TOOLS_POD} -- ceph osd pool autoscale-status | grep my-custom
-# Expected: PG_NUM should be 32+ for a 0.1 ratio on a 24-OSD cluster.
+# Expected: PG_NUM is 32 or more for a 0.1 ratio on a 24-OSD cluster.
 # Example output (columns: POOL, SIZE, TARGET SIZE, RATE, RAW CAPACITY, RATIO, TARGET RATIO, EFFECTIVE RATIO, BIAS, PG_NUM, NEW PG_NUM, AUTOSCALE, BULK):
 #   my-custom-pool   0       0.0   2.0   71577G  0.0000  0.1000  0.0926  1.0  64  -  on  False
 # If PG_NUM shows 1, targetSizeRatio was not set correctly.
 
 # 3. StorageClass exists
 oc get sc my-custom-sc
-# Expected: should list the SC with provisioner openshift-storage.rbd.csi.ceph.com
+# Expected: the SC is listed with provisioner openshift-storage.rbd.csi.ceph.com
 
 # 4. Test PVC creation
 cat <<EOF | oc apply -f -
@@ -255,7 +255,7 @@ spec:
       storage: 1Gi
 EOF
 
-# Should reach Bound within ~30 seconds
+# Reaches Bound within about 30 seconds
 oc get pvc test-my-custom-pool -w
 # Expected: STATUS transitions from Pending → Bound
 
@@ -269,9 +269,9 @@ At this point you have a working custom pool with a matching StorageClass. The r
 
 ## Why These Settings Matter
 
-If you followed the steps above, your pool already has all of these settings. This section explains *why* each one is needed and what goes wrong without it — useful for understanding, troubleshooting, or reviewing pools created by others.
+If you followed Steps 1 to 5, your pool already has all of these settings. This section explains *why* each one is needed and what goes wrong without it — useful for understanding, troubleshooting, or reviewing pools created by others.
 
-### The OOB Pool Spec
+## The OOB Pool Spec
 
 For reference, here's what the OOB pool looks like (retrieved from the cluster). This is the "known good" configuration that ODF creates automatically:
 
@@ -296,7 +296,7 @@ A naive custom pool (e.g., from a tutorial or Rook quickstart) typically omits m
 | `enableCrushUpdates` | `true` | *(missing)* | CRUSH rules not updated on topology changes |
 | `enableRBDStats` | `true` | *(missing)* | No per-image I/O stats for monitoring |
 
-### `targetSizeRatio` — Why It's Critical
+## `targetSizeRatio` — Why It's Critical
 
 As explained in [Understanding PG Autoscaling](#understanding-pg-autoscaling), this setting controls how many PGs the autoscaler allocates. Without it, a new empty pool gets 1 PG and all I/O bottlenecks on a single OSD (~6x slower than the OOB pool).
 
@@ -304,17 +304,17 @@ The OOB pools each use 0.49, expecting to be the only two significant pools (0.4
 
 **Choosing a value:** Use 0.1 for most custom pools. With up to 5 custom pools at 0.1 each plus the two OOB pools at 0.49, the total is ~1.5, which the autoscaler handles fine via normalization. See [PG Autoscaler Deep Dive](#pg-autoscaler-deep-dive) for the full math.
 
-### `deviceClass: ssd`
+## `deviceClass: ssd`
 
 Restricts the pool to OSDs on the `ssd` CRUSH class. On ROKS bare metal, NVMe drives are classified as `ssd`. With `deviceClass: ""` (empty string), the pool uses the default CRUSH root — on a single-class cluster this works by accident, but on a mixed-media cluster data could land on the wrong tier.
 
-### `enableCrushUpdates: true`
+## `enableCrushUpdates: true`
 
 **CRUSH** is the algorithm Ceph uses to determine which OSDs store which PGs. It uses a set of rules based on the cluster topology (which OSDs are on which hosts/racks). When nodes are added or removed, these rules may need updating.
 
 `enableCrushUpdates: true` allows the Rook operator to update CRUSH rules automatically when the topology changes. Without this, CRUSH maps can become stale after scaling events, leading to uneven data distribution.
 
-### `enableRBDStats: true`
+## `enableRBDStats: true`
 
 **RBD (RADOS Block Device)** is the block storage layer that sits on top of Ceph pools. Each PVC backed by an ODF StorageClass is an RBD image inside a pool.
 
@@ -326,14 +326,14 @@ oc exec -n openshift-storage ${TOOLS_POD} -- rbd perf image iostat --pool=my-cus
 
 Negligible overhead. No reason to leave it off.
 
-### `requireSafeReplicaSize` and `min_size` — Availability vs Durability
+## `requireSafeReplicaSize` and `min_size` — Availability vs Durability
 
 Ceph pools have two related settings:
 
 - **`size`** — The replication factor (how many copies are written)
 - **`min_size`** — The minimum number of copies that must be acknowledged before I/O succeeds
 
-When `requireSafeReplicaSize: true` is set (as in all our pools), Ceph enforces safe defaults for `min_size`:
+When `requireSafeReplicaSize: true` is set (as in every pool this suite creates), Ceph enforces safe defaults for `min_size`:
 
 | Pool | `size` | `min_size` | Behaviour When 1 OSD Is Down |
 |------|--------|-----------|------------------------------|
@@ -342,7 +342,7 @@ When `requireSafeReplicaSize: true` is set (as in all our pools), Ceph enforces 
 
 This is a critical operational difference: **rep2 has worse availability than rep3**. A single OSD failure (or even a single OSD restart during maintenance) blocks all I/O to PGs hosted on that OSD. The data is still durable (one copy survives), but the PG cannot serve reads or writes until both copies are available again.
 
-With rep3, losing one OSD still leaves 2 copies — above `min_size=2` — so I/O continues in degraded mode while Ceph re-replicates the lost copy to another OSD.
+With rep3, losing one OSD still leaves 2 copies, which meets `min_size=2`, so I/O continues in degraded mode while Ceph re-replicates the lost copy to another OSD.
 
 **Why not set `min_size=1` on rep2?** You could override this manually:
 
@@ -350,11 +350,11 @@ With rep3, losing one OSD still leaves 2 copies — above `min_size=2` — so I/
 ceph osd pool set <pool-name> min_size 1
 ```
 
-This would allow rep2 to continue serving I/O with a single copy, but at the risk of **data loss**: if the one remaining OSD also fails before recovery completes, the data is gone. With `min_size=1`, Ceph acknowledges writes after storing just one copy — a power failure at that moment loses the write entirely. This is why `requireSafeReplicaSize: true` exists and why our pools use it.
+This would allow rep2 to continue serving I/O with a single copy, but at the risk of **data loss**: if the one remaining OSD also fails before recovery completes, the data is gone. With `min_size=1`, Ceph acknowledges writes after storing just one copy — a power failure at that moment loses the write entirely. This is why `requireSafeReplicaSize: true` exists and why every pool this suite creates uses it.
 
 **Impact on benchmarks:** During normal operation (all OSDs healthy), `min_size` has no effect on performance. It only matters during failures. However, the choice of `size` does affect write latency: rep2 waits for 2 OSD acknowledgements per write, rep3 waits for 3. This is why rep2 consistently shows better write IOPS than rep3 in benchmark results.
 
-### `imageFeatures` and `mapOptions` (StorageClass)
+## `imageFeatures` and `mapOptions` (StorageClass)
 
 The StorageClass `imageFeatures` parameter controls which RBD capabilities are enabled on volumes created from this StorageClass. These are set once at volume creation time. For VM workloads, the critical features are:
 
@@ -440,7 +440,7 @@ In the `autoscale-status` output:
 
 This section covers the exact formula, threshold behaviour, and impact modelling. It builds on the concepts introduced in [Understanding PG Autoscaling](#understanding-pg-autoscaling) — read that section first if you haven't already.
 
-### The Formula
+## The Formula
 
 Recall that each PG maps to a set of OSDs — for a rep3 pool, each PG creates 3 **PG instances** (one on the primary OSD, one on each replica OSD). The autoscaler's goal is that each OSD holds approximately `mon_target_pg_per_osd` PG instances across all pools.
 
@@ -449,7 +449,7 @@ Key cluster parameters (from `ceph config dump`):
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
 | `mon_target_pg_per_osd` | 200 | Target PG instances per OSD across all pools |
-| `mon_max_pg_per_osd` | 1000 | Hard ceiling — pool creation fails above this |
+| `mon_max_pg_per_osd` | 1000 | Hard ceiling — pool creation fails when a pool would exceed it |
 | Autoscaler threshold | 3.0 | Ratio between ideal and actual before autoscaler acts |
 
 The calculation:
@@ -470,7 +470,7 @@ The calculation:
    else                            → no change (within dead zone)
 ```
 
-### The Threshold Dead Zone
+## The Threshold Dead Zone
 
 The threshold (3.0) creates a wide band where the autoscaler accepts the current PG count as "close enough." This is deliberate — PG changes trigger data migration, so Ceph is conservative.
 
@@ -481,7 +481,7 @@ For example, a pool with 64 PGs and an ideal of 153:
 
 The autoscaler only acts when the gap exceeds 3x. Pools often stabilize at a PG count that's 1/2 to 1/3 of their ideal.
 
-### How PGs Scale Up
+## How PGs Scale Up
 
 The autoscaler doesn't jump directly to the ideal. It doubles the PG count in steps with a cooldown between each:
 
@@ -489,9 +489,9 @@ The autoscaler doesn't jump directly to the ideal. It doubles the PG count in st
 1 → 2 → 4 → 8 → 16 → 32 → 64 → ...
 ```
 
-At each step, it re-evaluates whether ideal/current still exceeds the threshold. Once the ratio drops below 3.0, it stops. This means the final PG count depends on what other pools existed at the time (since they affect the effective ratio).
+At each step, it re-evaluates whether ideal/current still exceeds the threshold. Once the ratio is under 3.0, it stops. This means the final PG count depends on what other pools existed at the time (since they affect the effective ratio).
 
-### Impact of Custom Pools on OOB Pools
+## Impact of Custom Pools on OOB Pools
 
 Will adding custom pools reduce OOB pool PG counts?
 
@@ -516,7 +516,7 @@ Working backwards through the formula with 24 OSDs, that requires `effective_rat
 
 Note the first row: with *only* OOB pools (total 0.98), the ideal is 800 and 800/256 = 3.12, which just crosses the threshold. This means a fresh ROKS cluster with no custom pools may see the OOB RBD pool scale up from 256 to 512 PGs over time. Adding even one custom pool at 0.1 (total 1.08) brings the ratio to 2.84, keeping the OOB pool stable at 256. This is benign in both cases — more PGs is better for performance.
 
-### PG Instance Budget
+## PG Instance Budget
 
 Each PG instance consumes memory and CPU on the OSD that hosts it. The cluster has a hard limit of `mon_max_pg_per_osd` (1000) instances per OSD.
 
@@ -534,7 +534,7 @@ Example budget for a 24-OSD cluster with OOB pools + one custom pool:
 
 2,672 / 24 OSDs = **111 PG instances per OSD**. Target is 200, ceiling is 1,000. Substantial headroom for additional pools.
 
-### What Happens When Custom Pools Are Deleted
+## What Happens When Custom Pools Are Deleted
 
 When custom pools are removed, their target ratios leave the sum. The OOB pools' effective ratios increase and their ideal PG counts rise.
 
@@ -547,7 +547,7 @@ After:  total_ratios = 0.98, OOB effective = 0.500, OOB ideal = 800
 
 800 / 256 = 3.12 — this just crosses the 3.0 threshold, so the autoscaler would scale the OOB RBD pool up to 512 PGs. This is benign (more PGs = better I/O distribution), but triggers data rebalancing.
 
-### Scale-Down Behaviour
+## Scale-Down Behaviour
 
 Even when the threshold is crossed downward, PG reduction is conservative:
 
@@ -558,7 +558,7 @@ Even when the threshold is crossed downward, PG reduction is conservative:
 
 In practice, PG reduction is rare on production clusters. The autoscaler is far more aggressive about increasing PGs than decreasing them.
 
-### The `noautoscale` Escape Hatch
+## The `noautoscale` Escape Hatch
 
 If you need to freeze PG counts (e.g., during a performance test where PG rebalancing would skew results):
 
@@ -583,7 +583,7 @@ The convergence check verifies `pg_num == new_pg_num` — that the autoscaler ha
 
 ### `requireSafeReplicaSize: true` with insufficient hosts
 
-With `requireSafeReplicaSize: true` (recommended), Ceph refuses to write if the pool cannot achieve the requested replication factor. A rep3 pool on a 2-node cluster will never reach `Ready`. Always check host count first (see [Step 1](#step-1-check-your-cluster)).
+With `requireSafeReplicaSize: true` Ceph refuses to write if the pool cannot achieve the requested replication factor. A rep3 pool on a 2-node cluster will never reach `Ready`. Always check host count first (see [Step 1](#step-1-check-your-cluster)).
 
 ### Rep2 I/O blocks on single OSD failure
 
@@ -638,10 +638,18 @@ imageFeatures: layering,deep-flatten,exclusive-lock,object-map,fast-diff
 mapOptions: krbd:rxbounce
 ```
 
-## Next Steps
+## Next steps
 
 - [Failure Domains and Topology](../concepts/failure-domains-and-topology.md) — CRUSH hierarchy, ROKS racks, failureDomain options, node placement
 - [Ceph and ODF](../concepts/ceph-and-odf.md) — Pool architecture, CRUSH, RBD fundamentals
 - [Erasure Coding Explained](../concepts/erasure-coding-explained.md) — EC pools in depth
 - [Customization](customization.md) — Adding pools to the test suite
 - [Configuration Reference](configuration-reference.md) — All `00-config.sh` parameters
+
+## Where these come from
+
+- Ceph pools: [https://docs.ceph.com/en/latest/rados/operations/pools/](https://docs.ceph.com/en/latest/rados/operations/pools/)
+- Ceph placement groups: [https://docs.ceph.com/en/latest/rados/operations/placement-groups/](https://docs.ceph.com/en/latest/rados/operations/placement-groups/)
+- Rook CephBlockPool settings: [https://rook.io/docs/rook/latest-release/CRDs/Block-Storage/ceph-block-pool-crd/](https://rook.io/docs/rook/latest-release/CRDs/Block-Storage/ceph-block-pool-crd/)
+- Red Hat OpenShift Data Foundation documentation: [https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
+- The suite's own `01-setup-storage-pools.sh` creates the pools and StorageClasses that this page builds by hand.

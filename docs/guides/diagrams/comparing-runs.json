@@ -1,0 +1,74 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Compare two test runs",
+ "legend": [
+  "Bold: made in this guide",
+  "1  Comparison script reads both CSV files",
+  "2  HTML report of the percentage changes"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "a",
+   "icon": "FileStorage",
+   "label": "Baseline run\nresults-<id>.csv",
+   "x": 100,
+   "y": 200
+  },
+  {
+   "id": "b",
+   "icon": "FileStorage",
+   "label": "Candidate run\nresults-<id>.csv",
+   "x": 100,
+   "y": 390
+  },
+  {
+   "id": "s",
+   "icon": "Code",
+   "label": "06-generate-report.sh\n--compare",
+   "x": 420,
+   "y": 295,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "h",
+   "icon": "Browser",
+   "label": "Comparison report\ncompare-*-vs-*.html",
+   "x": 740,
+   "y": 295,
+   "new": true,
+   "callout": 2
+  }
+ ],
+ "edges": [
+  {
+   "from": "a",
+   "to": "s",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "b",
+   "to": "s",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "s",
+   "to": "h"
+  }
+ ],
+ "frames": [
+  {
+   "id": "fr",
+   "type": "cloud",
+   "label": "Your workstation, reports/ directory",
+   "x": 40,
+   "y": 160,
+   "w": 840,
+   "h": 360
+  }
+ ]
+}

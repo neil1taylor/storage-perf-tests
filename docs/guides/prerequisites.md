@@ -34,7 +34,7 @@ This page provides detailed setup instructions for everything you need before ru
 - An IBM Cloud account that can create a ROKS cluster.
 - A workstation where you can install CLI tools.
 
-## 1. IBM Cloud ROKS Cluster
+## Step 1: Check the IBM Cloud ROKS cluster
 
 You need an OpenShift cluster on IBM Cloud with **bare metal workers**.
 
@@ -72,7 +72,7 @@ oc get nodes
 
 The output lists your bare metal worker nodes with status `Ready`.
 
-## 2. OpenShift Data Foundation (ODF)
+## Step 2: Check OpenShift Data Foundation
 
 ODF provides the Ceph storage backend.
 
@@ -93,7 +93,7 @@ ODF provides the Ceph storage backend.
 5. On the **Configure Performance** screen, select the performance profile:
    - **Lean** — Minimum resources; unsuitable for performance testing
    - **Balanced** — Default; suitable for general workloads
-   - **Performance** — Recommended for this test suite; allocates more CPU/memory to Ceph daemons
+   - **Performance** — The profile that the suite's tuning measurements use; allocates more CPU/memory to Ceph daemons
 
    The resource requirements shown scale with the number of OSDs (NVMe drives) on your workers. See [VSI Storage Testing Guide — resourceProfile](vsi-storage-testing-guide.md#resourceprofile) for detailed sizing tables.
 6. Accept remaining defaults and create
@@ -115,7 +115,7 @@ The Ceph cluster shows `HEALTH_OK` and the StorageClass exists.
 
 See [Ceph and ODF](../concepts/ceph-and-odf.md) for background on how ODF works.
 
-## 3. OpenShift Virtualization
+## Step 3: Check OpenShift Virtualization
 
 OpenShift Virtualization (KubeVirt) enables running VMs on the cluster.
 
@@ -148,7 +148,7 @@ oc get pods -n openshift-cnv | grep virt-operator
 
 See [OpenShift Virtualization](../concepts/openshift-virtualization.md) for KubeVirt concepts.
 
-## 4. CLI Tools
+## Step 4: Install the CLI tools
 
 Install these tools on your local machine.
 
@@ -210,26 +210,26 @@ pip3 install openpyxl
 python3 -c "import openpyxl; print(openpyxl.__version__)"
 ```
 
-## 5. Environment Verification Checklist
+## Step 5: Run the environment verification checklist
 
 Run these commands to verify everything is ready:
 
 ```bash
 # 1. Cluster access
-oc whoami                    # Should show your username
-oc get nodes                 # Should list bare metal workers
+oc whoami                    # Shows your username
+oc get nodes                 # Lists bare metal workers
 
 # 2. ODF
-oc get sc ocs-storagecluster-ceph-rbd    # Should exist
-oc get cephcluster -n openshift-storage  # Should show HEALTH_OK
+oc get sc ocs-storagecluster-ceph-rbd    # Exists
+oc get cephcluster -n openshift-storage  # Shows HEALTH_OK
 
 # 3. OpenShift Virtualization
-oc get kubevirt -n openshift-cnv         # Should show phase: Deployed
-virtctl version                          # Should show client version
+oc get kubevirt -n openshift-cnv         # Shows phase: Deployed
+virtctl version                          # Shows client version
 
 # 4. CLI tools
-oc version                               # Should show client + server
-jq --version                             # Should show version
+oc version                               # Shows client and server
+jq --version                             # Shows version
 python3 -c "import openpyxl"             # Optional — XLSX reports skipped if missing
 
 # 5. Namespace (create if it doesn't exist)
@@ -245,7 +245,7 @@ oc get ns vm-perf-test || oc create ns vm-perf-test
 | `virtctl: command not found` | Not installed | Install via brew or download from console |
 | `cephcluster` shows `HEALTH_WARN` | OSDs may be recovering | Wait for Ceph to settle; check `ceph status` |
 
-## 6. Optional: Adjust Configuration
+## Step 6 (optional): Adjust the configuration
 
 Before running tests, review `00-config.sh` to ensure settings match your cluster:
 
@@ -262,7 +262,14 @@ vi 00-config.sh
 
 See [Configuration Reference](configuration-reference.md) for a complete guide to all parameters.
 
-## Next Steps
+## Next steps
 
 - [Configuration Reference](configuration-reference.md) — Understand every configurable parameter
 - [Running Tests](running-tests.md) — Step-by-step guide to running the test suite
+
+## Where these come from
+
+- Red Hat OpenShift on IBM Cloud documentation: [https://cloud.ibm.com/docs/openshift](https://cloud.ibm.com/docs/openshift)
+- Red Hat OpenShift Data Foundation documentation: [https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
+- KubeVirt user guide: [https://kubevirt.io/user-guide/](https://kubevirt.io/user-guide/)
+- Red Hat OpenShift Virtualization documentation: [https://docs.redhat.com/en/documentation/red_hat_openshift_virtualization](https://docs.redhat.com/en/documentation/red_hat_openshift_virtualization)
