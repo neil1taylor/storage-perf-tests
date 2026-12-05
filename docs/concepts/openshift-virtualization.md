@@ -6,6 +6,27 @@ Learn how OpenShift Virtualization (KubeVirt) runs VMs on Kubernetes, how VM dis
 
 This page explains how OpenShift Virtualization (KubeVirt) runs traditional virtual machines on Kubernetes, and how this project uses VMs as the test harness for storage benchmarking.
 
+![A VirtualMachine creates a VirtualMachineInstance, which runs in a virt-launcher pod with a root disk, a data disk under test and a cloud-init disk.](images/openshift-virtualization.drawio.svg)
+
+[Download the editable diagram](images/openshift-virtualization.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. VirtualMachine
+2. VirtualMachineInstance
+3. virt-launcher pod runs QEMU/KVM
+4. Root disk DataVolume
+5. Data disk the disk under test
+6. cloud-init disk sets up fio
+
+## Terms used in this page
+
+- **KubeVirt**: The open-source project that runs virtual machines as pods. OpenShift Virtualization is Red Hat's product built on it.
+- **VM and VMI**: A VirtualMachine (VM) is the definition. A VirtualMachineInstance (VMI) is the running copy.
+- **virt-launcher pod**: The pod that runs one VM's QEMU/KVM process.
+- **DataVolume and CDI**: A DataVolume asks the Containerized Data Importer (CDI) to fill a PVC with a disk image.
+- **cloud-init**: The tool that configures a VM at first boot. The suite uses it to install fio and start the benchmark.
+- **virtctl**: The KubeVirt command-line client. The suite uses `virtctl ssh` to run commands in VMs.
+- **QEMU guest agent**: A service in the VM that lets the host freeze the filesystem for a consistent snapshot.
+
 ## Why VMs on Kubernetes?
 
 Many enterprise workloads still run in virtual machines — legacy applications, databases, Windows workloads, and anything that can't easily be containerized. OpenShift Virtualization lets you run VMs alongside containers on the same infrastructure, managed with the same tools.
@@ -336,10 +357,22 @@ Not all storage backends support snapshots equally:
 | IBM Cloud Block CSI | VolumeSnapshot supported | Yes (via guest agent) | Backend snapshot implementation varies by tier |
 | IBM Cloud File CSI | No VolumeSnapshot support | N/A | NFS-based; use file-level backup tools instead |
 
-For encrypted volumes (LUKS), snapshots work at the RBD layer (below encryption), so the snapshot itself is encrypted. Restoring from a snapshot produces an encrypted volume that requires the same encryption key.
+For encrypted volumes (LUKS), snapshots work at the RBD layer (under the encryption layer), so the snapshot itself is encrypted. Restoring from a snapshot produces an encrypted volume that requires the same encryption key.
 
-## Next Steps
+## Next steps
 
 - [fio Benchmarking](fio-benchmarking.md) — What fio does inside the VM
 - [Template Rendering](../architecture/template-rendering.md) — How VM manifests and cloud-init are assembled
 - [Running Tests](../guides/running-tests.md) — Walking through the full test flow
+
+## Where these come from
+
+- [KubeVirt user guide](https://kubevirt.io/user-guide/)
+- [KubeVirt: disks and volumes](https://kubevirt.io/user-guide/storage/disks_and_volumes/)
+- [KubeVirt: snapshot and restore API](https://kubevirt.io/user-guide/operations/snapshot_restore_api/)
+- [KubeVirt Containerized Data Importer](https://github.com/kubevirt/containerized-data-importer)
+- [cloud-init documentation](https://cloudinit.readthedocs.io/en/latest/)
+- [Kubernetes: volume snapshots](https://kubernetes.io/docs/concepts/storage/volume-snapshots/)
+- [Red Hat OpenShift Container Platform documentation](https://docs.redhat.com/en/documentation/openshift_container_platform)
+- [Kubernetes: persistent volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)
+- Repository files: `vm-templates/vm-template.yaml`, `cloud-init/fio-runner.yaml`, `00-config.sh` (`VM_SIZES`), `lib/vm-helpers.sh`

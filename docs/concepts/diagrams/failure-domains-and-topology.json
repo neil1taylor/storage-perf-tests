@@ -1,0 +1,155 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "Failure domains: the CRUSH tree on a 3-node cluster",
+ "legend": [
+  "Bold and numbered: the CRUSH hierarchy, left to right",
+  "1  CRUSH root default",
+  "2  rack0",
+  "3  rack1",
+  "4  rack2",
+  "5  host worker-1",
+  "6  host worker-2",
+  "7  host worker-3",
+  "8  osd.0 to osd.7",
+  "9  osd.8 to osd.15",
+  "10  osd.16 to osd.23"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "r0",
+   "icon": "Router",
+   "label": "rack0",
+   "x": 370,
+   "y": 298,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "h0",
+   "icon": "BareMetal",
+   "label": "host worker-1",
+   "x": 640,
+   "y": 298,
+   "new": true,
+   "callout": 5
+  },
+  {
+   "id": "o0",
+   "icon": "CephOSD",
+   "label": "osd.0 to osd.7",
+   "x": 910,
+   "y": 298,
+   "new": true,
+   "callout": 8
+  },
+  {
+   "id": "root",
+   "icon": "ClusterManagement",
+   "label": "CRUSH root\ndefault",
+   "x": 100,
+   "y": 468,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "r1",
+   "icon": "Router",
+   "label": "rack1",
+   "x": 370,
+   "y": 468,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "h1",
+   "icon": "BareMetal",
+   "label": "host worker-2",
+   "x": 640,
+   "y": 468,
+   "new": true,
+   "callout": 6
+  },
+  {
+   "id": "o1",
+   "icon": "CephOSD",
+   "label": "osd.8 to osd.15",
+   "x": 910,
+   "y": 468,
+   "new": true,
+   "callout": 9
+  },
+  {
+   "id": "r2",
+   "icon": "Router",
+   "label": "rack2",
+   "x": 370,
+   "y": 638,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "h2",
+   "icon": "BareMetal",
+   "label": "host worker-3",
+   "x": 640,
+   "y": 638,
+   "new": true,
+   "callout": 7
+  },
+  {
+   "id": "o2",
+   "icon": "CephOSD",
+   "label": "osd.16 to osd.23",
+   "x": 910,
+   "y": 638,
+   "new": true,
+   "callout": 10
+  }
+ ],
+ "edges": [
+  {
+   "from": "root",
+   "to": "r0",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "root",
+   "to": "r1",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "root",
+   "to": "r2",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "r0",
+   "to": "h0"
+  },
+  {
+   "from": "r1",
+   "to": "h1"
+  },
+  {
+   "from": "r2",
+   "to": "h2"
+  },
+  {
+   "from": "h0",
+   "to": "o0"
+  },
+  {
+   "from": "h1",
+   "to": "o1"
+  },
+  {
+   "from": "h2",
+   "to": "o2"
+  }
+ ]
+}

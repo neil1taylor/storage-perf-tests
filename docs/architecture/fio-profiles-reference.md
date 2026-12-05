@@ -1,8 +1,33 @@
-# fio Profiles Reference
+# Look up the fio profiles in the storage test suite
+
+Reference for the six fio profiles the suite runs: jobs, block sizes and parameters, what each profile measures and the real workload it stands in for.
 
 [Back to Index](../index.md)
 
 This page documents all six fio workload profiles used by the test suite. Each profile simulates a different real-world I/O pattern. Understanding what each profile tests helps you interpret benchmark results.
+
+![The six fio profiles, each running against the same data disk, which is a PVC attached to the test VM.](images/fio-profiles-reference.drawio.svg)
+
+[Download the editable diagram](images/fio-profiles-reference.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. sequential-rw
+2. random-rw
+3. mixed-70-30
+4. db-oltp
+5. app-server
+6. data-pipeline
+7. Data disk under test (PVC in the VM)
+
+## Terms used in this page
+
+- **fio job**: One workload definition inside a profile: an I/O pattern, block size, queue depth and job count.
+- **IOPS**: I/O operations per second. Small random I/O is limited by IOPS.
+- **Bandwidth**: Data moved per second, in MiB/s. Large sequential I/O is limited by bandwidth.
+- **Latency and p99**: The time one I/O takes. p99 is the time that 99 percent of I/O operations beat.
+- **iodepth**: How many I/O requests one fio job keeps in flight at once.
+- **numjobs**: How many copies of a job fio runs in parallel.
+- **fsync**: A call that forces written data to durable storage before the next write continues. `fsync=1` flushes after every write.
+- **stonewall**: A fio option that makes a job wait until the previous jobs finish, so jobs run one after another.
 
 ## Profile Summary
 
@@ -17,6 +42,8 @@ This page documents all six fio workload profiles used by the test suite. Each p
 
 **Variable BS** means the profile uses `${BLOCK_SIZE}` and runs once per block size (4k, 64k, 1M).
 **Fixed BS** means each job defines its own block size, and the profile runs once with block size set to "native".
+
+A seventh file, `mixed-70-30-rated.fio`, is outside the six-profile matrix. The `--scale-test` and related modes use it: a 70/30 random mix at 4k with an optional IOPS cap set by `FIO_RATE_IOPS`.
 
 ---
 
@@ -41,7 +68,6 @@ All from global: `bs=${BLOCK_SIZE}`, `iodepth=${IODEPTH}` (32), `numjobs=${NUMJO
 
 - **1M block size** results show peak throughput — this is the maximum the storage can deliver
 - **4k sequential** shows how well the storage handles small sequential I/O
-- Compare pools: EC pools should perform similarly to replicated pools for sequential reads
 - Write throughput reveals the cost of replication (rep3 must write 3 copies)
 
 ### Real-World Analogies
@@ -141,7 +167,6 @@ Simulates a **database (PostgreSQL/MySQL) OLTP workload** with four distinct I/O
 - **WAL write latency** — Directly impacts database transaction commit time. Lower is better.
 - **Point query latency** — The minimum latency the storage can achieve. Critical for SLA evaluation.
 - **Data page read IOPS** — Determines how fast the database can scan indexes and tables.
-- Compare pools: rep3 may have lower WAL latency because write path is simpler than EC.
 
 ### Real-World Analogies
 - PostgreSQL with pgbench workload
@@ -177,7 +202,7 @@ Simulates a **general application server** with mixed I/O patterns: log writing,
 - **Log write throughput** — Can the storage keep up with application logging?
 - **Config read latency** — Affects application startup and config-driven operations.
 - **Session write IOPS** — Critical for web applications with server-side sessions.
-- Overall balance: no single job should dominate; this tests how the storage handles diverse concurrent I/O.
+- The four jobs run one after another (`stonewall`), so the profile shows how the storage handles four different I/O patterns.
 
 ### Real-World Analogies
 - Java application servers (Tomcat, Spring Boot)
@@ -214,7 +239,6 @@ Simulates a **data/AI pipeline workload** with large sequential I/O, streaming p
 - **Ingest/scan bandwidth** — Maximum throughput for bulk data operations.
 - **Shuffle random read** — Important for ML training where data is accessed in random order.
 - **Checkpoint write** — How fast can you write a model checkpoint? Important for training recovery.
-- EC pools may shine here — their higher storage efficiency matters for large datasets, and the large block sizes minimize EC's per-operation overhead.
 
 ### Real-World Analogies
 - Spark/Hadoop ETL jobs
@@ -222,8 +246,13 @@ Simulates a **data/AI pipeline workload** with large sequential I/O, streaming p
 - Data lake ingestion pipelines
 - Large-scale analytics (Presto, Trino)
 
-## Next Steps
+## Next steps
 
 - [fio Benchmarking](../concepts/fio-benchmarking.md) — fio fundamentals and key metrics
 - [Understanding Results](../guides/understanding-results.md) — How to read benchmark output
 - [Customization](../guides/customization.md) — Creating your own fio profiles
+
+## Where these come from
+
+- Repository files: `fio-profiles/sequential-rw.fio`, `random-rw.fio`, `mixed-70-30.fio`, `db-oltp.fio`, `app-server.fio`, `data-pipeline.fio`, `mixed-70-30-rated.fio`; `00-config.sh` (`FIO_IODEPTH`, `FIO_NUMJOBS`, `FIO_PROFILES`, `FIO_FIXED_BS_PROFILES`)
+- [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)

@@ -1,8 +1,31 @@
-# Template Rendering
+# Trace how fio profiles become VMs in the test suite
+
+Three template stages turn a fio profile into cloud-init and a VM manifest that oc applies. Reused VMs get new fio jobs over SSH. This page shows both paths.
 
 [Back to Index](../index.md)
 
 This page explains how the test suite assembles fio profiles, cloud-init user-data, and VM manifests through a chain of template renderings. Understanding this pipeline is essential for debugging test failures or customizing the test setup.
+
+![A fio profile embedded in a cloud-init file, embedded in a VM manifest and applied to the cluster, with a second path that sends a new fio job to a running VM over SSH.](images/template-rendering.drawio.svg)
+
+[Download the editable diagram](images/template-rendering.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. fio profile fio-profiles/*.fio
+2. cloud-init fio-runner.yaml
+3. VM manifest vm-template.yaml
+4. VM running in the cluster
+5. Rendered job sent over SSH
+6. fio-job.fio in the running VM
+7. fio service restarted
+
+## Terms used in this page
+
+- **Template**: A file with placeholders that the scripts replace with real values. fio profiles use `${VARIABLE}`; cloud-init and VM templates use `__PLACEHOLDER__`.
+- **Rendering**: Replacing the placeholders in a template with values from the configuration.
+- **cloud-init**: The tool that configures a VM at first boot from a YAML file. The suite embeds the fio job and a systemd service in it.
+- **VM manifest**: The YAML that defines a KubeVirt VirtualMachine: its CPU, memory, disks and the cloud-init data.
+- **fio profile**: A `.fio` job file in `fio-profiles/` that describes the I/O pattern to run.
+- **systemd service**: The Linux service inside the VM that runs fio. The suite restarts it to start a new permutation.
 
 ## The Rendering Chain
 
@@ -245,8 +268,15 @@ echo "${manifest}" | oc apply -f -       # Existing line
 
 Then inspect `/tmp/debug-vm.yaml` for correctness.
 
-## Next Steps
+## Next steps
 
 - [Project Architecture](project-architecture.md) — Overall script design
 - [OpenShift Virtualization](../concepts/openshift-virtualization.md) — VM and cloud-init concepts
 - [Customization](../guides/customization.md) — Modifying templates and profiles
+
+## Where these come from
+
+- Repository files: `lib/vm-helpers.sh` (`render_fio_profile`, `render_cloud_init`, `create_test_vm`, `replace_fio_job`, `restart_fio_service`), `fio-profiles/*.fio`, `cloud-init/fio-runner.yaml`, `vm-templates/vm-template.yaml`
+- [cloud-init documentation](https://cloudinit.readthedocs.io/en/latest/)
+- [KubeVirt user guide](https://kubevirt.io/user-guide/)
+- [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)

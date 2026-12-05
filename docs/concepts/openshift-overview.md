@@ -6,6 +6,23 @@ Learn how OpenShift extends Kubernetes, what Operators do, what IBM Cloud ROKS a
 
 This page explains what OpenShift is, how it relates to Kubernetes, and why this project runs on IBM Cloud ROKS with bare metal workers.
 
+![IBM manages the control plane. The bx3d bare metal workers run the ODF operator for storage and the OpenShift Virtualization operator for VMs.](images/openshift-overview.drawio.svg)
+
+[Download the editable diagram](images/openshift-overview.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. Control plane managed by IBM
+2. bx3d bare metal workers
+3. ODF operator (storage)
+4. OpenShift Virtualization operator (VMs)
+
+## Terms used in this page
+
+- **OpenShift**: Red Hat's Kubernetes distribution. It adds an operator framework, a web console, projects and security constraints.
+- **ROKS (Red Hat OpenShift on IBM Cloud)**: IBM's managed OpenShift service. IBM runs the control plane; you choose and run the workers.
+- **Operator**: A Kubernetes controller that installs and manages one application, such as ODF or OpenShift Virtualization.
+- **bx3d**: An IBM Cloud bare metal worker flavor with local NVMe drives, used here for Ceph OSDs and VMs.
+- **SCC (Security Context Constraint)**: An OpenShift policy that limits what a pod may do. KubeVirt's `virt-launcher` pods need elevated rights.
+
 ## OpenShift vs Kubernetes
 
 **OpenShift** is Red Hat's enterprise Kubernetes distribution. It takes upstream Kubernetes and adds:
@@ -80,7 +97,7 @@ The project stores the flavor in `BM_FLAVOR` for inclusion in report metadata, s
 ## OpenShift Concepts Used in This Project
 
 ### Projects vs Namespaces
-In OpenShift, a **project** is a namespace with additional annotations. For this project, we use the term "namespace" — they're functionally equivalent for our purposes. The test namespace (`vm-perf-test`) is created as a standard Kubernetes namespace.
+In OpenShift, a **project** is a namespace with additional annotations. This documentation uses the term "namespace"; the two are equivalent for the test suite. The test namespace (`vm-perf-test`) is created as a standard Kubernetes namespace.
 
 ### Security Context Constraints (SCCs)
 OpenShift SCCs control what pods can do. KubeVirt's `virt-launcher` pods require elevated privileges to run VMs. The OpenShift Virtualization operator configures the necessary SCCs automatically.
@@ -88,8 +105,17 @@ OpenShift SCCs control what pods can do. KubeVirt's `virt-launcher` pods require
 ### Routes and Services
 While this project doesn't create routes or services (the VMs are accessed via `virtctl ssh`, not via network services), you may encounter them when accessing the OpenShift web console to monitor cluster health.
 
-## Next Steps
+## Next steps
 
 - [Storage in Kubernetes](storage-in-kubernetes.md) — How Kubernetes manages persistent storage
 - [Ceph and ODF](ceph-and-odf.md) — The storage backend running on these bare metal workers
 - [Prerequisites](../guides/prerequisites.md) — Setting up your ROKS cluster
+
+## Where these come from
+
+- [Red Hat OpenShift Container Platform documentation](https://docs.redhat.com/en/documentation/openshift_container_platform)
+- [IBM Cloud Red Hat OpenShift documentation](https://cloud.ibm.com/docs/openshift)
+- [Kubernetes: components](https://kubernetes.io/docs/concepts/overview/components/)
+- [Red Hat OpenShift Data Foundation documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
+- [KubeVirt user guide](https://kubevirt.io/user-guide/)
+- Repository files: `00-config.sh` (`BM_FLAVOR`, `TEST_NAMESPACE`, `ODF_NAMESPACE`)

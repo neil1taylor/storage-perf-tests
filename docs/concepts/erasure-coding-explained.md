@@ -6,6 +6,23 @@ Learn how erasure coding protects data with parity chunks, how it compares with 
 
 This page provides a deep dive into erasure coding (EC) — what it is, how it works, and how it compares to replication. Understanding EC is key to interpreting why some storage pools in the benchmark results behave differently from others.
 
+![An object split into four data chunks and two parity chunks, with one chunk stored on each of six hosts.](images/erasure-coding-explained.drawio.svg)
+
+[Download the editable diagram](images/erasure-coding-explained.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. Object written to the EC pool
+2. 4 data chunks
+3. 2 parity chunks
+4. Six hosts one chunk on each
+
+## Terms used in this page
+
+- **Erasure coding (EC)**: A way to protect data by splitting it into k data chunks and adding m parity chunks. Any k of the k+m chunks rebuild the data.
+- **EC 4+2**: k=4 data chunks and m=2 parity chunks. It needs six failure domains and survives the loss of two chunks.
+- **Replication**: Protecting data by storing full copies. `rep3` keeps three copies; `rep2` keeps two.
+- **Failure domain**: The unit of hardware Ceph keeps chunks or copies apart in: an OSD, a host, a rack or a zone.
+- **Storage efficiency**: The share of raw capacity that holds user data: k divided by k+m for EC, one divided by the replica count for replication.
+
 ## The Problem: Protecting Data Efficiently
 
 Storage systems must protect against disk and node failures. The simplest approach is **replication** — store N copies of every piece of data. But replication is expensive:
@@ -142,7 +159,7 @@ EC 4+2 produces 6 chunks total. With `failureDomain: host`, Ceph must place each
 You can change `failureDomain: osd` to distribute chunks across individual OSDs rather than hosts. This allows EC 4+2 on fewer nodes (as long as you have 6+ OSDs), but **reduces fault tolerance** — multiple chunks could live on the same host, so a host failure could lose multiple chunks simultaneously.
 
 ```yaml
-# Not recommended for production, but works for testing
+# Testing only: a host failure can lose more than one chunk
 spec:
   failureDomain: osd    # Instead of 'host'
   erasureCoded:
@@ -150,21 +167,30 @@ spec:
     codingChunks: 2
 ```
 
-**Recommendation:** Match your `ODF_POOLS` configuration to your actual node count. If you have 3 bare metal workers, stick with rep2, rep3, and ec-2-1. Add ec-2-2 at 4+ nodes and ec-4-2 at 6+ nodes.
+**Match the pool list to the node count.** Set `ODF_POOLS` to fit your node count. With 3 bare metal workers, rep2, rep3 and ec-2-1 fit. ec-2-2 needs 4 hosts and ec-4-2 needs 6.
 
 ## Erasure Coding Profiles in This Project
 
 | Profile | k (data) | m (parity) | Total Chunks | Efficiency | Min Hosts |
 |---------|----------|------------|-------------|-----------|----------|
 | ec-2-1 | 2 | 1 | 3 | 66.7% | 3 |
+| ec-3-1 | 3 | 1 | 4 | 75.0% | 4 |
 | ec-2-2 | 2 | 2 | 4 | 50.0% | 4 |
 | ec-4-2 | 4 | 2 | 6 | 66.7% | 6 |
 
-**ec-2-1** is the most space-efficient with minimal redundancy. **ec-2-2** matches rep2's overhead but with a mathematically different protection model. **ec-4-2** is considered production-grade — good efficiency with strong protection.
+**ec-2-1** survives one failure at 66.7% efficiency. **ec-2-2** matches rep2's overhead but with a mathematically different protection model. **ec-4-2** stores four data chunks for every two parity chunks, so it survives two failures at 66.7% efficiency.
 
-## Next Steps
+## Next steps
 
 - [Failure Domains and Topology](failure-domains-and-topology.md) — CRUSH hierarchy, ROKS racks, failureDomain options, min-domain tables
 - [Ceph and ODF](ceph-and-odf.md) — How Ceph pools are configured and managed
 - [Understanding Results](../guides/understanding-results.md) — Comparing pool performance in benchmark output
 - [Test Matrix Explained](../architecture/test-matrix-explained.md) — How pools fit into the test matrix
+
+## Where these come from
+
+- [Ceph erasure code](https://docs.ceph.com/en/latest/rados/operations/erasure-code/)
+- [Ceph pools](https://docs.ceph.com/en/latest/rados/operations/pools/)
+- [Ceph CRUSH maps](https://docs.ceph.com/en/latest/rados/operations/crush-map/)
+- [Red Hat OpenShift Data Foundation documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
+- Repository files: `00-config.sh` (`ODF_POOLS`)

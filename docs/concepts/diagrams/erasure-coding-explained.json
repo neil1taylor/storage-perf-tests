@@ -1,0 +1,77 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "Erasure coding 4+2: one object split across six hosts",
+ "legend": [
+  "Bold and numbered: how EC 4+2 places data",
+  "1  Object written to the EC pool",
+  "2  4 data chunks",
+  "3  2 parity chunks",
+  "4  Six hosts one chunk on each"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "data",
+   "icon": "FileStorage",
+   "label": "4 data chunks",
+   "x": 480,
+   "y": 190,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "obj",
+   "icon": "ObjectStorage",
+   "label": "Object written\nto the EC pool",
+   "x": 150,
+   "y": 380,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "hosts",
+   "icon": "BareMetal",
+   "label": "Six hosts\none chunk on each",
+   "x": 810,
+   "y": 380,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "par",
+   "icon": "FileStorage",
+   "label": "2 parity chunks",
+   "x": 480,
+   "y": 570,
+   "new": true,
+   "callout": 3
+  }
+ ],
+ "edges": [
+  {
+   "from": "obj",
+   "to": "data",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "obj",
+   "to": "par",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "data",
+   "to": "hosts",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "par",
+   "to": "hosts",
+   "exit": "right",
+   "entry": "left"
+  }
+ ]
+}

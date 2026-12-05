@@ -1,0 +1,109 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "Kubernetes basics: cluster, nodes, namespace and pods",
+ "legend": [
+  "Bold and numbered: where pods run; dashed lines show namespace membership",
+  "1  Control plane API server",
+  "2  Worker node 1",
+  "3  Worker node 2",
+  "4  Pod",
+  "5  Pod",
+  "6  Namespace vm-perf-test"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "n1",
+   "icon": "KubernetesNode",
+   "label": "Worker node 1",
+   "x": 370,
+   "y": 226,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "p1",
+   "icon": "KubernetesPod",
+   "label": "Pod",
+   "x": 640,
+   "y": 226,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "cp",
+   "icon": "KubernetesControlPlane",
+   "label": "Control plane\nAPI server",
+   "x": 100,
+   "y": 396,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "ns",
+   "icon": "KubernetesNamespace",
+   "label": "Namespace\nvm-perf-test",
+   "x": 910,
+   "y": 396,
+   "new": true,
+   "callout": 6
+  },
+  {
+   "id": "n2",
+   "icon": "KubernetesNode",
+   "label": "Worker node 2",
+   "x": 370,
+   "y": 566,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "p2",
+   "icon": "KubernetesPod",
+   "label": "Pod",
+   "x": 640,
+   "y": 566,
+   "new": true,
+   "callout": 5
+  }
+ ],
+ "edges": [
+  {
+   "from": "cp",
+   "to": "n1",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "cp",
+   "to": "n2",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "n1",
+   "to": "p1"
+  },
+  {
+   "from": "n2",
+   "to": "p2"
+  },
+  {
+   "from": "ns",
+   "to": "p1",
+   "arrow": "none",
+   "dashed": true,
+   "exit": "left",
+   "entry": "right"
+  },
+  {
+   "from": "ns",
+   "to": "p2",
+   "arrow": "none",
+   "dashed": true,
+   "exit": "left",
+   "entry": "right"
+  }
+ ]
+}

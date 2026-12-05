@@ -1,0 +1,139 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "Test matrix: six dimensions, VMs reused in the inner loop",
+ "legend": [
+  "Bold and numbered: outer loop (top row), inner loop (bottom row)",
+  "1  Storage pool (dimension 1)",
+  "2  VM size (dimension 2)",
+  "3  PVC size (dimension 3)",
+  "4  Concurrency (dimension 4)",
+  "5  VMs created once per group",
+  "6  fio profile (dimension 5)",
+  "7  Block size (dimension 6)",
+  "8  Results for each permutation"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "pool",
+   "icon": "CephPool",
+   "label": "Storage pool\n(dimension 1)",
+   "x": 120,
+   "y": 262,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "size",
+   "icon": "VirtualServer",
+   "label": "VM size\n(dimension 2)",
+   "x": 390,
+   "y": 262,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "pvc",
+   "icon": "BlockVolume",
+   "label": "PVC size\n(dimension 3)",
+   "x": 660,
+   "y": 262,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "conc",
+   "icon": "InstanceGroup",
+   "label": "Concurrency\n(dimension 4)",
+   "x": 930,
+   "y": 262,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "res",
+   "icon": "Logging",
+   "label": "Results for each\npermutation",
+   "x": 120,
+   "y": 462,
+   "new": true,
+   "callout": 8
+  },
+  {
+   "id": "bs",
+   "icon": "Code",
+   "label": "Block size\n(dimension 6)",
+   "x": 390,
+   "y": 462,
+   "new": true,
+   "callout": 7
+  },
+  {
+   "id": "prof",
+   "icon": "Code",
+   "label": "fio profile\n(dimension 5)",
+   "x": 660,
+   "y": 462,
+   "new": true,
+   "callout": 6
+  },
+  {
+   "id": "vms",
+   "icon": "VirtualServer",
+   "label": "VMs created once\nper group",
+   "x": 930,
+   "y": 462,
+   "new": true,
+   "callout": 5
+  }
+ ],
+ "edges": [
+  {
+   "from": "pool",
+   "to": "size"
+  },
+  {
+   "from": "size",
+   "to": "pvc"
+  },
+  {
+   "from": "pvc",
+   "to": "conc"
+  },
+  {
+   "from": "conc",
+   "to": "vms",
+   "exit": "right",
+   "entry": "right",
+   "waypoints": [
+    [
+     1100,
+     278
+    ],
+    [
+     1100,
+     486
+    ]
+   ]
+  },
+  {
+   "from": "vms",
+   "to": "prof",
+   "exit": "left",
+   "entry": "right"
+  },
+  {
+   "from": "prof",
+   "to": "bs",
+   "exit": "left",
+   "entry": "right"
+  },
+  {
+   "from": "bs",
+   "to": "res",
+   "exit": "left",
+   "entry": "right"
+  }
+ ]
+}

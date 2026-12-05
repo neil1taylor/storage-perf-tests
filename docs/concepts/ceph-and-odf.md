@@ -6,6 +6,29 @@ Learn how Ceph stores data, how ODF runs it on a ROKS cluster, and why pool type
 
 This page explains the Ceph distributed storage system and how OpenShift Data Foundation (ODF) runs it on your cluster. Understanding Ceph architecture helps you interpret why different storage pools perform differently in benchmark results.
 
+![ODF operator and Rook creating Ceph MON and OSD daemons, which serve pools, which a StorageClass and PVC turn into a VM data disk.](images/ceph-and-odf.drawio.svg)
+
+[Download the editable diagram](images/ceph-and-odf.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. ODF operator
+2. Rook
+3. MON daemons keep the cluster map
+4. OSD daemons store the data
+5. VM data disk
+6. PVC
+7. StorageClass
+8. Pool rep3, EC or CephFS
+
+## Terms used in this page
+
+- **Ceph**: An open-source distributed storage system. It stores data as objects on many disks and hosts.
+- **ODF (OpenShift Data Foundation)**: Red Hat's storage layer for OpenShift. It deploys Ceph on the cluster workers and exposes it through StorageClasses.
+- **Rook**: The Kubernetes operator that deploys and manages Ceph inside the cluster.
+- **MON and OSD**: A MON (monitor) keeps the cluster map. An OSD (object storage daemon) stores data on one disk.
+- **Pool**: A named group of Ceph data with one protection policy: replication or erasure coding.
+- **RBD and CephFS**: RBD (RADOS Block Device) gives block volumes. CephFS gives a shared POSIX filesystem.
+- **Placement group (PG)**: A slice of a pool. Ceph maps each PG to a set of OSDs.
+
 ## What Is Ceph?
 
 **Ceph** is an open-source distributed storage system that provides block, file, and object storage from a single unified cluster. It's designed for:
@@ -92,6 +115,8 @@ Cons:
 
 See [Erasure Coding Explained](erasure-coding-explained.md) for a deep dive. In brief, EC splits data into k data chunks and m parity chunks, requiring only (k+m)/k times the raw storage instead of N times.
 
+## Pools in the test suite
+
 ### Pools in This Project
 
 | Pool Name | Type | Config | Raw Overhead | Fault Tolerance | I/O During 1 OSD Down | Min Hosts |
@@ -105,7 +130,11 @@ See [Erasure Coding Explained](erasure-coding-explained.md) for a deep dive. In 
 | **ec-2-2** | Erasure Coded | k=2, m=2 | 2.0x | Survives 2 OSD failures | Continues (degraded) | 4 |
 | **ec-4-2** | Erasure Coded | k=4, m=2 | 1.5x | Survives 2 OSD failures | Continues (degraded) | 6 |
 
-**Note on rep2 availability:** With `requireSafeReplicaSize: true` (set on all our pools), rep2's `min_size` equals its `size` (both 2). This means I/O blocks when even one OSD is down — the data is still durable (one copy survives) but the PG cannot serve reads or writes until both copies are available. Rep3 tolerates one OSD down because 2 remaining copies still meet its `min_size=2`. See the [CephBlockPool Setup Guide — requireSafeReplicaSize](../guides/ceph-pool-setup.md#requiresafereplicasize-and-min_size--availability-vs-durability) for details.
+`00-config.sh` also defines `rep1`, which keeps one copy. It is for measuring the hardware ceiling only: if any host dies, data is lost (README, "Running data with only one copy").
+
+**Note on rep2 availability:** With `requireSafeReplicaSize: true` (set on all pools the suite creates), rep2's `min_size` equals its `size` (both 2). This means I/O blocks when even one OSD is down — the data is still durable (one copy survives) but the PG cannot serve reads or writes until both copies are available. Rep3 tolerates one OSD down because 2 remaining copies still meet its `min_size=2`. See the [CephBlockPool Setup Guide — requireSafeReplicaSize](../guides/ceph-pool-setup.md#requiresafereplicasize-and-min_size--availability-vs-durability) for details.
+
+## Comparison with VMware vSAN
 
 ### VMware vSAN Comparison
 
@@ -126,6 +155,8 @@ Key differences:
 - **rep2 is the closest match to standard vSAN RAID-1:** Most vSAN deployments use FTT=1 (RAID-1), which stores 2 copies. Ceph's rep2 is the direct equivalent — same 2x overhead, same single-failure tolerance.
 - **EC performance tradeoffs are similar:** Both Ceph EC and vSAN RAID-5/6 show higher write latency than replication (parity computation + more I/Os per write), but competitive sequential read throughput. The benchmark results from this suite quantify the exact gap on ODF.
 - **Capacity efficiency gains are identical:** EC-3-1 and vSAN RAID-5 FTT=1 both achieve 1.33x overhead — the most space-efficient option for single-failure tolerance. EC-2-1 achieves 1.5x overhead, still a 25% saving over rep2's 2x.
+
+## vSAN performance and benchmark methods
 
 ### vSAN Performance: RAID-1 vs Erasure Coding
 
@@ -247,7 +278,7 @@ When ODF is installed on a ROKS cluster with bare metal workers:
 4. Default StorageClasses are created: `ocs-storagecluster-ceph-rbd` (block), `ocs-storagecluster-ceph-rbd-virtualization` (VM-optimized), `ocs-storagecluster-cephfs` (file)
 5. MONs, MGRs, and MDS daemons are deployed across multiple worker nodes
 
-These default StorageClasses are what most workloads use. Our test suite creates additional pools and StorageClasses to compare performance across different data protection strategies.
+These default StorageClasses are what most workloads use. The test suite creates additional pools and StorageClasses to compare performance across different data protection strategies.
 
 ### Performance Profiles
 
@@ -284,10 +315,28 @@ oc exec -n openshift-storage $(oc get pods -n openshift-storage -l app=rook-ceph
 oc exec -n openshift-storage $(oc get pods -n openshift-storage -l app=rook-ceph-tools -o name) -- ceph osd tree
 ```
 
-## Next Steps
+## Next steps
 
 - [Failure Domains and Topology](failure-domains-and-topology.md) — CRUSH hierarchy, ROKS rack assignment, failureDomain options
 - [CephBlockPool Setup Guide](../guides/ceph-pool-setup.md) — Step-by-step pool creation, correct settings, PG autoscaler deep dive
 - [Erasure Coding Explained](erasure-coding-explained.md) — Deep dive into EC vs replication
 - [Storage in Kubernetes](storage-in-kubernetes.md) — How PVCs connect to Ceph pools
 - [Understanding Results](../guides/understanding-results.md) — How pool type affects benchmark numbers
+
+## Where these come from
+
+- [Ceph architecture](https://docs.ceph.com/en/latest/architecture/)
+- [Ceph pools](https://docs.ceph.com/en/latest/rados/operations/pools/)
+- [Ceph placement groups](https://docs.ceph.com/en/latest/rados/operations/placement-groups/)
+- [Ceph RBD](https://docs.ceph.com/en/latest/rbd/)
+- [CephFS](https://docs.ceph.com/en/latest/cephfs/)
+- [Red Hat OpenShift Data Foundation documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
+- [Rook introduction](https://rook.io/docs/rook/latest-release/Getting-Started/intro/)
+- [Kubernetes: storage classes](https://kubernetes.io/docs/concepts/storage/storage-classes/)
+- [VMUG: vSAN policies and their effects](https://www.vmug.com/vsan-policies-and-their-effects/)
+- [VMware blog: RAID-5/6 with RAID-1 performance on vSAN ESA](https://blogs.vmware.com/cloud-foundation/2022/09/02/raid-5-6-with-the-performance-of-raid-1-using-the-vsan-express-storage-architecture/)
+- [VCDX200: vSAN ESA performance testing](http://vcdx200.uw.cz/2024/12/vmware-vsan-esa-storage-performance.html)
+- [Lenovo Press: scalable vSAN architectures](https://lenovopress.lenovo.com/lp1872-scalable-vmware-vsan-storage-architectures-on-lenovo-thinkagile-vx)
+- [StorageReview: vSAN HCIBench performance](https://www.storagereview.com/vmware_virtual_san_review_hcibench_synthetic_performance)
+- [VMware HCIBench](https://flings.vmware.com/hcibench)
+- Repository files: `00-config.sh` (`ODF_POOLS`), `01-setup-storage-pools.sh`, `README.md`

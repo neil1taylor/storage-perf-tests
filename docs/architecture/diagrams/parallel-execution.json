@@ -1,0 +1,113 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "Parallel execution: one worker per storage pool",
+ "legend": [
+  "Bold and numbered: what runs at the same time",
+  "1  04-run-tests.sh --parallel",
+  "2  Worker for pool rep2",
+  "3  VM groups, one after another",
+  "4  Worker for pool rep3",
+  "5  VM groups, one after another",
+  "6  Worker for pool ec-2-1",
+  "7  VM groups, one after another"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "w1",
+   "icon": "Microservices",
+   "label": "Worker for pool\nrep2",
+   "x": 350,
+   "y": 244,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "v1",
+   "icon": "VirtualServer",
+   "label": "VM groups, one\nafter another",
+   "x": 620,
+   "y": 244,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "disp",
+   "icon": "VirtualServer",
+   "label": "04-run-tests.sh\n--parallel",
+   "x": 80,
+   "y": 414,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "w2",
+   "icon": "Microservices",
+   "label": "Worker for pool\nrep3",
+   "x": 350,
+   "y": 414,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "v2",
+   "icon": "VirtualServer",
+   "label": "VM groups, one\nafter another",
+   "x": 620,
+   "y": 414,
+   "new": true,
+   "callout": 5
+  },
+  {
+   "id": "w3",
+   "icon": "Microservices",
+   "label": "Worker for pool\nec-2-1",
+   "x": 350,
+   "y": 584,
+   "new": true,
+   "callout": 6
+  },
+  {
+   "id": "v3",
+   "icon": "VirtualServer",
+   "label": "VM groups, one\nafter another",
+   "x": 620,
+   "y": 584,
+   "new": true,
+   "callout": 7
+  }
+ ],
+ "edges": [
+  {
+   "from": "disp",
+   "to": "w1",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "disp",
+   "to": "w2",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "disp",
+   "to": "w3",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "w1",
+   "to": "v1"
+  },
+  {
+   "from": "w2",
+   "to": "v2"
+  },
+  {
+   "from": "w3",
+   "to": "v3"
+  }
+ ]
+}

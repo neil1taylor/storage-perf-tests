@@ -6,6 +6,25 @@ Learn the fio parameters, I/O patterns, output metrics and job file format the t
 
 This page explains fio (Flexible I/O Tester) — the tool at the heart of this benchmarking suite. Understanding fio's parameters, I/O patterns, and output metrics is essential for interpreting test results.
 
+![A fio job file read by fio, which sends I/O with the libaio engine to the disk under test and writes JSON output with IOPS, bandwidth and latency.](images/fio-benchmarking.drawio.svg)
+
+[Download the editable diagram](images/fio-benchmarking.drawio.svg) to open and change it in draw.io. Every label is bold and numbered because this page explains each part; nothing is grey because the page shows no earlier context.
+
+1. Job file rw, bs, iodepth, numjobs
+2. fio libaio engine, direct=1
+3. Disk under test
+4. JSON output
+5. IOPS, bandwidth, latency
+
+## Terms used in this page
+
+- **fio (Flexible I/O Tester)**: An open-source tool that generates a defined I/O load and measures the result.
+- **IOPS**: I/O operations per second.
+- **Bandwidth**: Data moved per second, in KiB/s or MiB/s.
+- **Latency and p99**: The time one I/O operation takes. p99 is the time that 99 percent of operations beat.
+- **libaio and direct=1**: `libaio` is the Linux asynchronous I/O engine fio uses. `direct=1` bypasses the page cache so fio measures the disk.
+- **iodepth and numjobs**: iodepth is the number of I/O requests one job keeps in flight. numjobs is the number of parallel copies of a job.
+
 ## What Is fio?
 
 **fio** is the industry-standard open-source tool for benchmarking storage I/O performance. It can simulate virtually any I/O workload pattern and produces detailed statistics about throughput, IOPS, and latency.
@@ -200,8 +219,13 @@ fio outputs structured JSON (with `--output-format=json+`) that the test suite p
 
 The `05-collect-results.sh` and `lib/report-helpers.sh` scripts parse these JSON files into CSV rows for analysis.
 
-## Next Steps
+## Next steps
 
 - [fio Profiles Reference](../architecture/fio-profiles-reference.md) — Detailed breakdown of all 6 profiles used in this project
 - [Understanding Results](../guides/understanding-results.md) — How to read and analyze fio benchmark output
 - [Configuration Reference](../guides/configuration-reference.md) — Adjusting fio parameters
+
+## Where these come from
+
+- [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)
+- Repository files: `fio-profiles/*.fio`, `00-config.sh` (`FIO_*` settings), `lib/report-helpers.sh` (`parse_fio_json_to_csv`)

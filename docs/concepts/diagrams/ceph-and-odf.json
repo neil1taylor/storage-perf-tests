@@ -1,0 +1,139 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "Ceph and ODF: from disks to a VM volume",
+ "legend": [
+  "Bold and numbered: how ODF turns disks into a VM volume",
+  "1  ODF operator",
+  "2  Rook",
+  "3  MON daemons keep the cluster map",
+  "4  OSD daemons store the data",
+  "5  VM data disk",
+  "6  PVC",
+  "7  StorageClass",
+  "8  Pool rep3, EC or CephFS"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "op",
+   "icon": "OpenShiftOperator",
+   "label": "ODF operator",
+   "x": 120,
+   "y": 262,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "rook",
+   "icon": "OpenShiftOperator",
+   "label": "Rook",
+   "x": 390,
+   "y": 262,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "mon",
+   "icon": "CephOSD",
+   "label": "MON daemons\nkeep the cluster map",
+   "x": 660,
+   "y": 262,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "osd",
+   "icon": "CephOSD",
+   "label": "OSD daemons\nstore the data",
+   "x": 930,
+   "y": 262,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "vm",
+   "icon": "KubeVirtVM",
+   "label": "VM data disk",
+   "x": 120,
+   "y": 472,
+   "new": true,
+   "callout": 5
+  },
+  {
+   "id": "pvc",
+   "icon": "KubernetesPVC",
+   "label": "PVC",
+   "x": 390,
+   "y": 472,
+   "new": true,
+   "callout": 6
+  },
+  {
+   "id": "sc",
+   "icon": "ODFStorageClass",
+   "label": "StorageClass",
+   "x": 660,
+   "y": 472,
+   "new": true,
+   "callout": 7
+  },
+  {
+   "id": "pool",
+   "icon": "CephPool",
+   "label": "Pool\nrep3, EC or CephFS",
+   "x": 930,
+   "y": 472,
+   "new": true,
+   "callout": 8
+  }
+ ],
+ "edges": [
+  {
+   "from": "op",
+   "to": "rook"
+  },
+  {
+   "from": "rook",
+   "to": "mon"
+  },
+  {
+   "from": "mon",
+   "to": "osd"
+  },
+  {
+   "from": "osd",
+   "to": "pool",
+   "exit": "right",
+   "entry": "right",
+   "waypoints": [
+    [
+     1100,
+     278
+    ],
+    [
+     1100,
+     486
+    ]
+   ]
+  },
+  {
+   "from": "pool",
+   "to": "sc",
+   "exit": "left",
+   "entry": "right"
+  },
+  {
+   "from": "sc",
+   "to": "pvc",
+   "exit": "left",
+   "entry": "right"
+  },
+  {
+   "from": "pvc",
+   "to": "vm",
+   "exit": "left",
+   "entry": "right"
+  }
+ ]
+}

@@ -1,0 +1,99 @@
+{
+ "width": 1280,
+ "height": 960,
+ "title": "OpenShift Virtualization: a VM in a virt-launcher pod",
+ "legend": [
+  "Bold and numbered: what a test VM is made of",
+  "1  VirtualMachine",
+  "2  VirtualMachineInstance",
+  "3  virt-launcher pod runs QEMU/KVM",
+  "4  Root disk DataVolume",
+  "5  Data disk the disk under test",
+  "6  cloud-init disk sets up fio"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "root",
+   "icon": "KubernetesPV",
+   "label": "Root disk\nDataVolume",
+   "x": 910,
+   "y": 226,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "vm",
+   "icon": "KubeVirtVM",
+   "label": "VirtualMachine",
+   "x": 100,
+   "y": 396,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "vmi",
+   "icon": "KubeVirtVM",
+   "label": "VirtualMachineInstance",
+   "x": 370,
+   "y": 396,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "pod",
+   "icon": "KubernetesPod",
+   "label": "virt-launcher pod\nruns QEMU/KVM",
+   "x": 640,
+   "y": 396,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "data",
+   "icon": "KubernetesPVC",
+   "label": "Data disk\nthe disk under test",
+   "x": 910,
+   "y": 396,
+   "new": true,
+   "callout": 5
+  },
+  {
+   "id": "ci",
+   "icon": "KubernetesConfigMap",
+   "label": "cloud-init disk\nsets up fio",
+   "x": 910,
+   "y": 566,
+   "new": true,
+   "callout": 6
+  }
+ ],
+ "edges": [
+  {
+   "from": "vm",
+   "to": "vmi"
+  },
+  {
+   "from": "vmi",
+   "to": "pod"
+  },
+  {
+   "from": "pod",
+   "to": "root",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "pod",
+   "to": "data",
+   "exit": "right",
+   "entry": "left"
+  },
+  {
+   "from": "pod",
+   "to": "ci",
+   "exit": "right",
+   "entry": "left"
+  }
+ ]
+}
