@@ -1,0 +1,93 @@
+{
+ "width": 1280,
+ "height": 640,
+ "title": "Glossary: six groups of terms, from platform to measurement",
+ "legend": [
+  "Bold and numbered: the glossary sections, in page order",
+  "1  Kubernetes and OpenShift terms",
+  "2  Ceph storage terms",
+  "3  ODF tuning terms",
+  "4  IBM Cloud storage terms",
+  "5  Test suite terms",
+  "6  fio and measurement terms"
+ ],
+ "legend_width": 560,
+ "nodes": [
+  {
+   "id": "k",
+   "icon": "OpenShiftCluster",
+   "label": "Kubernetes and\nOpenShift terms",
+   "x": 70,
+   "y": 226,
+   "new": true,
+   "callout": 1
+  },
+  {
+   "id": "s",
+   "icon": "CephPool",
+   "label": "Ceph storage\nterms",
+   "x": 270,
+   "y": 226,
+   "new": true,
+   "callout": 2
+  },
+  {
+   "id": "o",
+   "icon": "ODFCluster",
+   "label": "ODF tuning\nterms",
+   "x": 470,
+   "y": 226,
+   "new": true,
+   "callout": 3
+  },
+  {
+   "id": "i",
+   "icon": "FileStorage",
+   "label": "IBM Cloud\nstorage terms",
+   "x": 670,
+   "y": 226,
+   "new": true,
+   "callout": 4
+  },
+  {
+   "id": "t",
+   "icon": "Code",
+   "label": "Test suite\nterms",
+   "x": 870,
+   "y": 226,
+   "new": true,
+   "callout": 5
+  },
+  {
+   "id": "f",
+   "icon": "Monitoring",
+   "label": "fio and\nmeasurement terms",
+   "x": 1070,
+   "y": 226,
+   "new": true,
+   "callout": 6
+  }
+ ],
+ "edges": [
+  {
+   "from": "k",
+   "to": "s"
+  },
+  {
+   "from": "s",
+   "to": "o"
+  },
+  {
+   "from": "o",
+   "to": "i"
+  },
+  {
+   "from": "i",
+   "to": "t"
+  },
+  {
+   "from": "t",
+   "to": "f"
+  }
+ ]
+}
