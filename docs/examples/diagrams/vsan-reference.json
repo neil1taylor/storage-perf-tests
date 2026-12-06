@@ -1,6 +1,4 @@
 {
- "width": 1280,
- "height": 640,
  "title": "How the vSAN reference data reaches the comparison",
  "legend": [
   "Bold: parts of the regeneration path kept in this repository",
@@ -9,20 +7,19 @@
   "3  comparison page the script writes",
   "Grey: the VMware side that produced the data"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "a",
    "icon": "VMwareVSAN",
    "label": "vSAN ESA raid5-ftt1\nscale test",
-   "x": 120,
+   "x": 98,
    "y": 300
   },
   {
    "id": "b",
    "icon": "FileStorage",
    "label": "vsan-reference/raid5-ftt1\nramp.csv, ramp-summary.json",
-   "x": 570,
+   "x": 422,
    "y": 300,
    "new": true,
    "callout": 1
@@ -31,7 +28,7 @@
    "id": "c",
    "icon": "Code",
    "label": "06-generate-report.sh\n--compare-scale",
-   "x": 840,
+   "x": 616,
    "y": 300,
    "new": true,
    "callout": 2
@@ -40,7 +37,7 @@
    "id": "d",
    "icon": "Analytics",
    "label": "scale-test-roks-vs-vcf-\nraid5-ftt1.html",
-   "x": 1080,
+   "x": 789,
    "y": 300,
    "new": true,
    "callout": 3
@@ -67,17 +64,19 @@
    "label": "Sister project vcs_storage_test (VMware)",
    "x": 40,
    "y": 150,
-   "w": 380,
-   "h": 380
+   "w": 274,
+   "h": 380,
+   "fit": true
   },
   {
    "id": "rp",
    "type": "cloud",
    "label": "This repository",
-   "x": 460,
+   "x": 342,
    "y": 150,
-   "w": 780,
-   "h": 380
+   "w": 562,
+   "h": 380,
+   "fit": true
   }
  ]
 }

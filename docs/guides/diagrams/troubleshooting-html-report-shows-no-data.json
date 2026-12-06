@@ -1,62 +1,63 @@
 {
- "width": 1280,
- "height": 640,
  "title": "Why does the HTML report show no data in its charts?",
  "legend": [
   "Bold: the stage where this failure shows up",
   "Grey: the other stages of a test run",
   "7  Reports"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "s1",
    "icon": "User",
    "label": "Startup\nlogin and context",
-   "x": 72,
-   "y": 300
+   "x": 100,
+   "y": 150,
+   "label_side": "top"
   },
   {
    "id": "s2",
    "icon": "ODFCluster",
    "label": "Storage pools\nCephBlockPool, SC",
-   "x": 237,
-   "y": 300
+   "x": 300,
+   "y": 150,
+   "label_side": "top"
   },
   {
    "id": "s3",
    "icon": "BlockVolume",
    "label": "PVCs\nbinding",
-   "x": 402,
-   "y": 300
+   "x": 500,
+   "y": 150,
+   "label_side": "top"
   },
   {
    "id": "s4",
    "icon": "KubeVirtVM",
    "label": "VM boot\nvirt-launcher",
-   "x": 567,
-   "y": 300
+   "x": 700,
+   "y": 150,
+   "label_side": "top"
   },
   {
    "id": "s5",
    "icon": "Key",
    "label": "SSH\nto the VM",
-   "x": 732,
-   "y": 300
+   "x": 700,
+   "y": 310
   },
   {
    "id": "s6",
    "icon": "Code",
    "label": "fio service\nand timeouts",
-   "x": 897,
-   "y": 300
+   "x": 500,
+   "y": 310
   },
   {
    "id": "s7",
    "icon": "FileStorage",
    "label": "Report\ngeneration",
-   "x": 1062,
-   "y": 300,
+   "x": 300,
+   "y": 310,
    "new": true,
    "callout": 7
   }
@@ -76,7 +77,9 @@
   },
   {
    "from": "s4",
-   "to": "s5"
+   "to": "s5",
+   "exit": "bottom",
+   "entry": "top"
   },
   {
    "from": "s5",
@@ -91,11 +94,12 @@
   {
    "id": "fr",
    "type": "cloud",
-   "label": "Stages of a test run, left to right",
+   "label": "Stages of a test run",
    "x": 40,
-   "y": 230,
-   "w": 1162,
-   "h": 200
+   "y": 60,
+   "w": 860,
+   "h": 400,
+   "fit": true
   }
  ]
 }

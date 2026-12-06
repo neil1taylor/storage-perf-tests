@@ -1,6 +1,4 @@
 {
- "width": 1280,
- "height": 640,
  "title": "Template rendering: from fio profile to running VM",
  "legend": [
   "Bold and numbered: templates and the reused-VM path",
@@ -12,50 +10,53 @@
   "6  fio-job.fio in the running VM",
   "7  fio service restarted"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "prof",
    "icon": "Code",
    "label": "fio profile\nfio-profiles/*.fio",
-   "x": 80,
-   "y": 244,
+   "x": 110,
+   "y": 150,
    "new": true,
-   "callout": 1
+   "callout": 1,
+   "label_side": "top"
   },
   {
    "id": "ci",
    "icon": "Code",
    "label": "cloud-init\nfio-runner.yaml",
-   "x": 350,
-   "y": 244,
+   "x": 320,
+   "y": 150,
    "new": true,
-   "callout": 2
+   "callout": 2,
+   "label_side": "top"
   },
   {
    "id": "vm",
    "icon": "Code",
    "label": "VM manifest\nvm-template.yaml",
-   "x": 620,
-   "y": 244,
+   "x": 530,
+   "y": 150,
    "new": true,
-   "callout": 3
+   "callout": 3,
+   "label_side": "top"
   },
   {
    "id": "clu",
    "icon": "VirtualServer",
    "label": "VM running in\nthe cluster",
-   "x": 890,
-   "y": 244,
+   "x": 740,
+   "y": 150,
    "new": true,
-   "callout": 4
+   "callout": 4,
+   "label_side": "top"
   },
   {
    "id": "ssh",
    "icon": "Bastion",
    "label": "Rendered job sent\nover SSH",
-   "x": 80,
-   "y": 474,
+   "x": 110,
+   "y": 290,
    "new": true,
    "callout": 5
   },
@@ -63,8 +64,8 @@
    "id": "job",
    "icon": "Code",
    "label": "fio-job.fio in the\nrunning VM",
-   "x": 350,
-   "y": 474,
+   "x": 320,
+   "y": 290,
    "new": true,
    "callout": 6
   },
@@ -72,8 +73,8 @@
    "id": "svc",
    "icon": "Monitoring",
    "label": "fio service\nrestarted",
-   "x": 620,
-   "y": 474,
+   "x": 530,
+   "y": 290,
    "new": true,
    "callout": 7
   }

@@ -1,6 +1,4 @@
 {
- "width": 1280,
- "height": 640,
  "title": "Storage targets compared on ROKS and VMware VCF",
  "legend": [
   "Bold: storage targets compared in this page",
@@ -10,20 +8,19 @@
   "4  NFS Endurance shares on the VCF cluster",
   "Grey: the test VM that runs fio on each platform"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "a",
    "icon": "KubeVirtVM",
    "label": "Test VM\nmedium, 150 GiB disk",
-   "x": 72,
+   "x": 63,
    "y": 290
   },
   {
    "id": "b",
    "icon": "ODFCluster",
    "label": "ODF block pools\nrep3-virt, rep2, ec-2-1",
-   "x": 400,
+   "x": 299,
    "y": 220,
    "new": true,
    "callout": 1
@@ -32,7 +29,7 @@
    "id": "c",
    "icon": "NFSStorage",
    "label": "IBM Cloud File CSI\n500, 1000, 3000 IOPS",
-   "x": 400,
+   "x": 299,
    "y": 370,
    "new": true,
    "callout": 2
@@ -41,14 +38,14 @@
    "id": "d",
    "icon": "VMwareVM",
    "label": "Test VM\nmedium, 150 GiB disk",
-   "x": 692,
+   "x": 509,
    "y": 290
   },
   {
    "id": "e",
    "icon": "VMwareVSAN",
    "label": "vSAN ESA\nraid1-ftt1, raid5-ftt1",
-   "x": 1020,
+   "x": 746,
    "y": 220,
    "new": true,
    "callout": 3
@@ -57,7 +54,7 @@
    "id": "f",
    "icon": "VMwareDatastore",
    "label": "NFS Endurance shares\n2 and 4 IOPS per GB",
-   "x": 1020,
+   "x": 746,
    "y": 370,
    "new": true,
    "callout": 4
@@ -92,17 +89,19 @@
    "label": "ROKS cluster: OpenShift Virtualization",
    "x": 40,
    "y": 150,
-   "w": 580,
-   "h": 340
+   "w": 418,
+   "h": 340,
+   "fit": true
   },
   {
    "id": "vc",
    "type": "enterprise",
    "label": "VMware Cloud Foundation (VCF)",
-   "x": 660,
+   "x": 486,
    "y": 150,
-   "w": 580,
-   "h": 340
+   "w": 418,
+   "h": 340,
+   "fit": true
   }
  ]
 }

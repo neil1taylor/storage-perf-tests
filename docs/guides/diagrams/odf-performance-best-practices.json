@@ -1,6 +1,4 @@
 {
- "width": 1280,
- "height": 640,
  "title": "Tune ODF in order of effect",
  "legend": [
   "Bold: the settings in this guide, in order",
@@ -11,41 +9,43 @@
   "5  Step 4: iothreads and multiqueue",
   "6  Step 5: mclock bundle, opt-in"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "s1",
    "icon": "ODFStorageClass",
    "label": "VM-optimised\nStorageClass",
-   "x": 72,
-   "y": 300,
+   "x": 110,
+   "y": 150,
    "new": true,
-   "callout": 1
+   "callout": 1,
+   "label_side": "top"
   },
   {
    "id": "s2",
    "icon": "ODFCluster",
    "label": "resourceProfile\nperformance",
-   "x": 252,
-   "y": 300,
+   "x": 320,
+   "y": 150,
    "new": true,
-   "callout": 2
+   "callout": 2,
+   "label_side": "top"
   },
   {
    "id": "s2b",
    "icon": "CephOSD",
    "label": "osd_memory_target\n20 GiB",
-   "x": 432,
-   "y": 300,
+   "x": 530,
+   "y": 150,
    "new": true,
-   "callout": 3
+   "callout": 3,
+   "label_side": "top"
   },
   {
    "id": "s3",
    "icon": "CephOSD",
    "label": "big-osd override\n6 vCPU, 24 GiB",
-   "x": 612,
-   "y": 300,
+   "x": 530,
+   "y": 290,
    "new": true,
    "callout": 4
   },
@@ -53,8 +53,8 @@
    "id": "s4",
    "icon": "KubeVirtVM",
    "label": "iothreads and\nmultiqueue",
-   "x": 792,
-   "y": 300,
+   "x": 320,
+   "y": 290,
    "new": true,
    "callout": 5
   },
@@ -62,8 +62,8 @@
    "id": "s5",
    "icon": "CephOSD",
    "label": "mclock bundle\n(opt-in)",
-   "x": 972,
-   "y": 300,
+   "x": 110,
+   "y": 290,
    "new": true,
    "callout": 6
   }
@@ -79,7 +79,9 @@
   },
   {
    "from": "s2b",
-   "to": "s3"
+   "to": "s3",
+   "exit": "bottom",
+   "entry": "top"
   },
   {
    "from": "s3",
@@ -96,9 +98,10 @@
    "type": "cloud",
    "label": "ROKS cluster with ODF",
    "x": 40,
-   "y": 230,
-   "w": 1072,
-   "h": 200
+   "y": 60,
+   "w": 900,
+   "h": 460,
+   "fit": true
   }
  ]
 }

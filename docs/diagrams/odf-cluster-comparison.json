@@ -1,6 +1,4 @@
 {
- "width": 1280,
- "height": 640,
  "title": "Three ODF clusters and their failure domains",
  "legend": [
   "Bold: ODF failure domain on each cluster",
@@ -9,21 +7,21 @@
   "3  host: data copies sit on three hosts",
   "Grey: the worker nodes under each cluster"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "a",
    "icon": "BareMetal",
    "label": "3 workers, 1 per zone\nbx2d.metal.96x384",
-   "x": 70,
-   "y": 300
+   "x": 130,
+   "y": 250,
+   "label_side": "top"
   },
   {
    "id": "b",
    "icon": "ODFCluster",
    "label": "ODF 4.19.10, 24 OSDs\nfailure domain: zone",
-   "x": 250,
-   "y": 300,
+   "x": 130,
+   "y": 400,
    "new": true,
    "callout": 1
   },
@@ -31,15 +29,16 @@
    "id": "c",
    "icon": "BareMetal",
    "label": "3 workers, 1 rack each\nbx2d.metal.96x384",
-   "x": 480,
-   "y": 300
+   "x": 470,
+   "y": 250,
+   "label_side": "top"
   },
   {
    "id": "d",
    "icon": "ODFCluster",
    "label": "ODF 4.19.10, 24 OSDs\nfailure domain: rack",
-   "x": 660,
-   "y": 300,
+   "x": 470,
+   "y": 400,
    "new": true,
    "callout": 2
   },
@@ -47,15 +46,16 @@
    "id": "e",
    "icon": "BareMetal",
    "label": "3 compact nodes\ncontrol plane and worker",
-   "x": 890,
-   "y": 300
+   "x": 810,
+   "y": 250,
+   "label_side": "top"
   },
   {
    "id": "g",
    "icon": "ODFCluster",
    "label": "ODF 4.20.7, 24 OSDs\nfailure domain: host",
-   "x": 1070,
-   "y": 300,
+   "x": 810,
+   "y": 400,
    "new": true,
    "callout": 3
   }
@@ -63,15 +63,21 @@
  "edges": [
   {
    "from": "a",
-   "to": "b"
+   "to": "b",
+   "exit": "bottom",
+   "entry": "top"
   },
   {
    "from": "c",
-   "to": "d"
+   "to": "d",
+   "exit": "bottom",
+   "entry": "top"
   },
   {
    "from": "e",
-   "to": "g"
+   "to": "g",
+   "exit": "bottom",
+   "entry": "top"
   }
  ],
  "frames": [
@@ -81,26 +87,29 @@
    "label": "MZ: ROKS multi-zone, us-south",
    "x": 40,
    "y": 150,
-   "w": 380,
-   "h": 380
+   "w": 320,
+   "h": 380,
+   "fit": true
   },
   {
    "id": "f2",
    "type": "cloud",
    "label": "SZ: ROKS single-zone, eu-de-1",
-   "x": 450,
+   "x": 380,
    "y": 150,
-   "w": 380,
-   "h": 380
+   "w": 320,
+   "h": 380,
+   "fit": true
   },
   {
    "id": "f3",
    "type": "enterprise",
    "label": "unmanaged_sz: self-managed OCP",
-   "x": 860,
+   "x": 720,
    "y": 150,
-   "w": 380,
-   "h": 380
+   "w": 320,
+   "h": 380,
+   "fit": true
   }
  ]
 }
