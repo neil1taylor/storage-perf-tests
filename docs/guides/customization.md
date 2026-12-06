@@ -322,4 +322,4 @@ Larger PVCs may exhibit different performance characteristics (striping across m
 - Ceph pools: [https://docs.ceph.com/en/latest/rados/operations/pools/](https://docs.ceph.com/en/latest/rados/operations/pools/)
 - fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
 - KubeVirt user guide: [https://kubevirt.io/user-guide/](https://kubevirt.io/user-guide/)
-- The arrays and scripts that this page edits are `00-config.sh`, `01-setup-storage-pools.sh` and `fio-profiles/` in this repository.
+- The arrays and scripts that this page edits are `00-config.sh`, `01-setup-storage-pools.sh` and `fio-profiles/` in the test suite files (see [Prepare a ROKS cluster and tools](../guides/prerequisites.md)).

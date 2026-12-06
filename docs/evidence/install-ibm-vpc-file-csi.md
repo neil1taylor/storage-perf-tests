@@ -12,3 +12,4 @@
 Changes in the rewrite pass: title shortened, short description, outcomes list, diagram, terms and placeholders added; lab account ID, cluster name and instance ID examples replaced by placeholders; Step 2 renamed because no build is needed; "Next steps" and "Where these come from" added.
 
 Gaps: no command was re-run in this pass. The image tag `v2.0.28` and the sidecar versions are from the install that the page records and may be out of date. The `-eit` StorageClass statement ("not supported on RHCOS") is page text, not tested here.
+- The Driver files section was added so that the relative paths in Steps 3 to 7 start from a cloned copy of the IBM driver repository. The repository URL is the one the page already cited.

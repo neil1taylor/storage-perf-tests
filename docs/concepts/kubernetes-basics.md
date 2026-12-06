@@ -137,4 +137,4 @@ All of this happens through shell scripts that render YAML templates and apply t
 - [Kubernetes: pods](https://kubernetes.io/docs/concepts/workloads/pods/)
 - [Kubernetes: namespaces](https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/)
 - [Kubernetes: labels and selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)
-- Repository files: `00-config.sh` (`TEST_NAMESPACE`), `lib/vm-helpers.sh`
+- Test suite files: `00-config.sh` (`TEST_NAMESPACE`), `lib/vm-helpers.sh`

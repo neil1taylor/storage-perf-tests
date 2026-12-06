@@ -258,5 +258,5 @@ cp /tmp/results-*.csv reports/
 
 ## Where these come from
 
-- The comparison logic is in `06-generate-report.sh` in this repository (the `--compare` option). It has no vendor documentation.
+- The comparison logic is in `06-generate-report.sh` in the test suite files (see [Prepare a ROKS cluster and tools](../guides/prerequisites.md)) (the `--compare` option). It has no vendor documentation.
 - fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)

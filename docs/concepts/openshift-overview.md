@@ -118,4 +118,4 @@ While this project doesn't create routes or services (the VMs are accessed via `
 - [Kubernetes: components](https://kubernetes.io/docs/concepts/overview/components/)
 - [Red Hat OpenShift Data Foundation documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
 - [KubeVirt user guide](https://kubevirt.io/user-guide/)
-- Repository files: `00-config.sh` (`BM_FLAVOR`, `TEST_NAMESPACE`, `ODF_NAMESPACE`)
+- Test suite files: `00-config.sh` (`BM_FLAVOR`, `TEST_NAMESPACE`, `ODF_NAMESPACE`)

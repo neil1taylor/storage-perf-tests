@@ -378,11 +378,10 @@ Capacity by configuration on a 3-node bare metal ROKS cluster running VMs on RBD
 
 - Read [Tune ODF OSD resources on ROKS](odf-osd-resource-tuning-2026-06-04.md) for the OSD CPU lever at 32 VMs, uncapped.
 - Read [Compare ROKS and VMware VCF storage performance for VMs](roks-vs-vcf-comparison.md) for the same pools against VMware.
-- The scale-test design is in [the auto-ramp design](../plans/2026-04-21-scale-test-auto-ramp-design.md).
 
 ## Where these come from
 
-- Repository files `reports/scale-test-*.html`, `results/scale-test/`, `reports/results-perf-20260526-214036.csv`. See `evidence/odf-replication-scale-comparison.md`.
+- Repository files `reports/scale-test-*.html`, `results/scale-test/`, `reports/results-perf-20260526-214036.csv`.
 - [Ceph placement groups](https://docs.ceph.com/en/reef/rados/operations/placement-groups/)
 - [Ceph block device (RBD)](https://docs.ceph.com/en/reef/rbd/)
 - [IBM Cloud File Storage for VPC profiles](https://cloud.ibm.com/docs/vpc?topic=vpc-file-storage-profiles)

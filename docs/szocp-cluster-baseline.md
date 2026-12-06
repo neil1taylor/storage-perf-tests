@@ -133,7 +133,7 @@ root default (69.86 TiB)
 | (7 other rgw pools) | replicated | 3 | 8 each | — | RGW metadata |
 
 Total PGs: 1,865 across 12 pools, all `active+clean`.
-PGs per OSD: ~78 average (1,865 PGs x 3 replicas / 24 OSDs gives about 233 PG instances per OSD, or about 78 per OSD per replica). The distribution is even.
+PG replicas per OSD: about 233 on average (1,865 PGs x 3 replicas / 24 OSDs). The distribution is even.
 
 ---
 
@@ -236,7 +236,7 @@ The VM scaling curve takes the longest. The PG test applies if a bottleneck is s
 
 ## Where these come from
 
-- Repository files: `results/perf-20260418-130100.log` (pod-level baseline). See `evidence/szocp-cluster-baseline.md`.
+- Test suite files: `results/perf-20260418-130100.log` (pod-level baseline).
 - [Ceph CRUSH maps](https://docs.ceph.com/en/reef/rados/operations/crush-map/)
 - [Ceph placement groups](https://docs.ceph.com/en/reef/rados/operations/placement-groups/)
 - [Kubernetes volume attachment](https://kubernetes.io/docs/concepts/storage/volumes/)

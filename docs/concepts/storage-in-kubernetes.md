@@ -186,4 +186,4 @@ This test suite systematically measures these differences by testing multiple St
 - [Container Storage Interface specification](https://github.com/container-storage-interface/spec)
 - [Red Hat OpenShift Data Foundation documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
 - [KubeVirt: disks and volumes](https://kubevirt.io/user-guide/storage/disks_and_volumes/)
-- Repository files: `00-config.sh`, `01-setup-storage-pools.sh`, `02-setup-file-storage.sh`, `03-setup-block-storage.sh`
+- Test suite files: `00-config.sh`, `01-setup-storage-pools.sh`, `02-setup-file-storage.sh`, `03-setup-block-storage.sh`

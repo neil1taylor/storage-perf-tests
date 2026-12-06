@@ -462,7 +462,7 @@ Arrays (`VM_SIZES`, `PVC_SIZES`, etc.) can only be overridden by editing `00-con
 
 ## Where these come from
 
-- Every default is read from `00-config.sh` in this repository.
+- Every default is read from `00-config.sh` in the test suite files (see [Prepare a ROKS cluster and tools](../guides/prerequisites.md)).
 - Kubernetes StorageClasses: [https://kubernetes.io/docs/concepts/storage/storage-classes/](https://kubernetes.io/docs/concepts/storage/storage-classes/)
 - fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
 - IBM Cloud block storage profiles: [https://cloud.ibm.com/docs/vpc?topic=vpc-block-storage-profiles](https://cloud.ibm.com/docs/vpc?topic=vpc-block-storage-profiles)

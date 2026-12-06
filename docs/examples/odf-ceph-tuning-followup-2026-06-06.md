@@ -163,7 +163,7 @@ Read [Tune ODF OSD resources on ROKS](odf-osd-resource-tuning-2026-06-04.md) for
 
 ## Where these come from
 
-- Repository files: `00-config.sh`, `09-run-tune-sweep.sh`, `lib/tune-helpers.sh`, `vm-templates/vm-template.yaml`. See `evidence/odf-ceph-tuning-followup.md`.
+- Test suite files: `00-config.sh`, `09-run-tune-sweep.sh`, `lib/tune-helpers.sh`, `vm-templates/vm-template.yaml`.
 - [Ceph mClock configuration reference (Reef)](https://docs.ceph.com/en/reef/rados/configuration/mclock-config-ref/)
 - [Ceph BlueStore configuration reference (Reef)](https://docs.ceph.com/en/reef/rados/configuration/bluestore-config-ref/)
 - [Scaling virtio-blk disk I/O with IOThread Virtqueue Mapping (Red Hat Developer)](https://developers.redhat.com/articles/2024/09/05/scaling-virtio-blk-disk-io-iothread-virtqueue-mapping)

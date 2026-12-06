@@ -228,4 +228,4 @@ The `05-collect-results.sh` and `lib/report-helpers.sh` scripts parse these JSON
 ## Where these come from
 
 - [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)
-- Repository files: `fio-profiles/*.fio`, `00-config.sh` (`FIO_*` settings), `lib/report-helpers.sh` (`parse_fio_json_to_csv`)
+- Test suite files: `fio-profiles/*.fio`, `00-config.sh` (`FIO_*` settings), `lib/report-helpers.sh` (`parse_fio_json_to_csv`)

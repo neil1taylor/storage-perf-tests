@@ -11,7 +11,7 @@ IBM team notes report ODF 4.21 results for replica and EC pools, OSD CPU sizing,
 
 [Back to Documentation Index](../index.md)
 
-The figures on this page come from the team notes, not from tests in this repository. Use them as leads. Each section names its source note.
+The figures on this page come from the team notes, not from tests in the test suite files (see [Prepare a ROKS cluster and tools](../guides/prerequisites.md)). Use them as leads. Each section names its source note.
 
 ## Terms used in this page
 
@@ -105,5 +105,5 @@ On the ODF add-on, SZR nodes get the labels `topology.rook.io/rack=rack0`, `rack
 
 ## Where these come from
 
-- IBM team notes on ODF storage, scale and performance. The notes are internal and have no public URL. See `evidence/vpcmigrationfactory-odf-findings.md` for the note titles and dates.
+- IBM team notes on ODF storage, scale and performance. The notes are internal and have no public URL.
 - Ceph erasure coding: <https://docs.ceph.com/en/reef/rados/operations/erasure-code/>

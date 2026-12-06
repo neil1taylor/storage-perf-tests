@@ -294,7 +294,7 @@ The ranking report provides a quick StorageClass comparison with:
 - **Latency table** — Average and p99 read/write latency from the random-rw/4k test
 - **Pool classification** — Each pool is labeled with its type (ODF Replicated, ODF EC, ODF CephFS, IBM Cloud File CSI, IBM Cloud Pool CSI) and storage overhead
 
-For an example, see the [example ranking report](../examples/ranking-report-example.html).
+For an example, download `ranking-report-example.html` from this page.
 
 ## Export and Further Analysis
 
@@ -394,4 +394,4 @@ When comparing results:
 ## Where these come from
 
 - fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
-- The report formats are produced by `05-collect-results.sh` and `06-generate-report.sh` in this repository.
+- The report formats are produced by `05-collect-results.sh` and `06-generate-report.sh` in the test suite files (see [Prepare a ROKS cluster and tools](../guides/prerequisites.md)).

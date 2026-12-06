@@ -325,5 +325,5 @@ Results collected before the interruption are preserved in the `results/` direct
 
 ## Where these come from
 
-- Repository files: `00-config.sh` (`VM_SIZES`, `PVC_SIZES`, `CONCURRENCY_LEVELS`, `FIO_PROFILES`, `FIO_BLOCK_SIZES`, `FIO_FIXED_BS_PROFILES`, `ODF_POOLS`), `04-run-tests.sh` (mode overrides), `lib/vm-helpers.sh`, `CLAUDE.md` (rank-mode duration estimate)
+- Test suite files: `00-config.sh` (`VM_SIZES`, `PVC_SIZES`, `CONCURRENCY_LEVELS`, `FIO_PROFILES`, `FIO_BLOCK_SIZES`, `FIO_FIXED_BS_PROFILES`, `ODF_POOLS`), `04-run-tests.sh` (mode overrides), `lib/vm-helpers.sh`
 - [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)
