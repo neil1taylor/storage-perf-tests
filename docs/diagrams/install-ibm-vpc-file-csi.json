@@ -1,6 +1,4 @@
 {
- "width": 1280,
- "height": 640,
  "title": "Install the VPC file CSI driver",
  "legend": [
   "Bold: set up in this guide",
@@ -11,50 +9,53 @@
   "5  Controller and node pods",
   "6  StorageClasses"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "n",
    "icon": "Group",
    "label": "Labelled nodes\nwith providerID",
-   "x": 72,
-   "y": 300,
+   "x": 110,
+   "y": 150,
    "new": true,
-   "callout": 1
+   "callout": 1,
+   "label_side": "top"
   },
   {
    "id": "k",
    "icon": "Code",
    "label": "Kustomize overlay\nconfig and secrets",
-   "x": 237,
-   "y": 300,
+   "x": 320,
+   "y": 150,
    "new": true,
-   "callout": 2
+   "callout": 2,
+   "label_side": "top"
   },
   {
    "id": "c",
    "icon": "SecurityGroup",
    "label": "SCC for the\nnode DaemonSet",
-   "x": 402,
-   "y": 300,
+   "x": 530,
+   "y": 150,
    "new": true,
-   "callout": 3
+   "callout": 3,
+   "label_side": "top"
   },
   {
    "id": "p",
    "icon": "Key",
    "label": "Image pull secret\nicr-io-secret",
-   "x": 567,
-   "y": 300,
+   "x": 740,
+   "y": 150,
    "new": true,
-   "callout": 4
+   "callout": 4,
+   "label_side": "top"
   },
   {
    "id": "d",
    "icon": "Microservices",
    "label": "Controller and\nnode pods",
-   "x": 732,
-   "y": 300,
+   "x": 530,
+   "y": 290,
    "new": true,
    "callout": 5
   },
@@ -62,8 +63,8 @@
    "id": "s",
    "icon": "FileStorage",
    "label": "StorageClasses\nibmc-vpc-file-*",
-   "x": 897,
-   "y": 300,
+   "x": 320,
+   "y": 290,
    "new": true,
    "callout": 6
   },
@@ -71,8 +72,8 @@
    "id": "f",
    "icon": "FileStorage",
    "label": "VPC file share\nper PVC",
-   "x": 1062,
-   "y": 300
+   "x": 110,
+   "y": 290
   }
  ],
  "edges": [
@@ -90,7 +91,9 @@
   },
   {
    "from": "p",
-   "to": "d"
+   "to": "d",
+   "exit": "bottom",
+   "entry": "top"
   },
   {
    "from": "d",
@@ -107,9 +110,10 @@
    "type": "cloud",
    "label": "Self-managed OpenShift cluster on IBM Cloud VPC",
    "x": 40,
-   "y": 230,
-   "w": 1162,
-   "h": 200
+   "y": 60,
+   "w": 900,
+   "h": 460,
+   "fit": true
   }
  ]
 }

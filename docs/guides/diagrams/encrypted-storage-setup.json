@@ -1,6 +1,4 @@
 {
- "width": 1700,
- "height": 850,
  "title": "Encrypted StorageClass with IBM Key Protect",
  "legend": [
   "Bold: configured in this guide",
@@ -10,39 +8,41 @@
   "4  Encrypted StorageClass",
   "Grey: Key Protect and the volumes created from the class"
  ],
- "legend_width": 520,
  "nodes": [
   {
    "id": "n0",
    "icon": "KeyProtect",
    "label": "IBM Key Protect\ninstance",
-   "x": 72,
-   "y": 335
+   "x": 110,
+   "y": 150,
+   "label_side": "top"
   },
   {
    "id": "n1",
    "icon": "Key",
    "label": "KMS connection\nConfigMap",
-   "x": 272,
-   "y": 335,
+   "x": 320,
+   "y": 150,
    "new": true,
-   "callout": 1
+   "callout": 1,
+   "label_side": "top"
   },
   {
    "id": "n2",
    "icon": "SecurityGroup",
    "label": "KMS credentials\nSecret",
-   "x": 472,
-   "y": 335,
+   "x": 530,
+   "y": 150,
    "new": true,
-   "callout": 2
+   "callout": 2,
+   "label_side": "top"
   },
   {
    "id": "n3",
    "icon": "User",
    "label": "Per-namespace\ntenant token",
-   "x": 672,
-   "y": 335,
+   "x": 530,
+   "y": 290,
    "new": true,
    "callout": 3
   },
@@ -50,8 +50,8 @@
    "id": "n4",
    "icon": "Code",
    "label": "Encrypted\nStorageClass",
-   "x": 872,
-   "y": 335,
+   "x": 320,
+   "y": 290,
    "new": true,
    "callout": 4
   },
@@ -59,8 +59,8 @@
    "id": "n5",
    "icon": "BlockVolume",
    "label": "Encrypted volume\nLUKS2",
-   "x": 1072,
-   "y": 335
+   "x": 110,
+   "y": 290
   }
  ],
  "edges": [
@@ -74,7 +74,9 @@
   },
   {
    "from": "n2",
-   "to": "n3"
+   "to": "n3",
+   "exit": "bottom",
+   "entry": "top"
   },
   {
    "from": "n3",
@@ -91,9 +93,10 @@
    "type": "cloud",
    "label": "IBM Cloud",
    "x": 40,
-   "y": 265,
-   "w": 1232,
-   "h": 260
+   "y": 60,
+   "w": 900,
+   "h": 460,
+   "fit": true
   }
  ]
 }

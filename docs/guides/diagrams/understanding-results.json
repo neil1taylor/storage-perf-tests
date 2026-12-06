@@ -1,6 +1,4 @@
 {
- "width": 1280,
- "height": 960,
  "title": "From fio JSON to reports",
  "legend": [
   "Bold: results this guide reads",
@@ -9,28 +7,27 @@
   "3  Markdown report",
   "4  XLSX workbook"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "js",
    "icon": "FileStorage",
    "label": "fio JSON\nresults/<pool>/.../*-fio.json",
-   "x": 100,
-   "y": 295
+   "x": 91,
+   "y": 300
   },
   {
    "id": "co",
    "icon": "Code",
    "label": "05-collect-results.sh",
-   "x": 380,
-   "y": 295
+   "x": 329,
+   "y": 300
   },
   {
    "id": "csv",
    "icon": "FileStorage",
    "label": "Aggregated CSV\nreports/results-<id>.csv",
-   "x": 660,
-   "y": 295,
+   "x": 567,
+   "y": 300,
    "new": true,
    "callout": 1
   },
@@ -38,8 +35,8 @@
    "id": "html",
    "icon": "Browser",
    "label": "HTML dashboard\nreport-<id>.html",
-   "x": 980,
-   "y": 170,
+   "x": 839,
+   "y": 210,
    "new": true,
    "callout": 2
   },
@@ -47,8 +44,8 @@
    "id": "md",
    "icon": "FileStorage",
    "label": "Markdown report",
-   "x": 980,
-   "y": 330,
+   "x": 839,
+   "y": 300,
    "new": true,
    "callout": 3
   },
@@ -56,8 +53,8 @@
    "id": "xl",
    "icon": "FileStorage",
    "label": "XLSX workbook",
-   "x": 980,
-   "y": 490,
+   "x": 839,
+   "y": 390,
    "new": true,
    "callout": 4
   }
@@ -96,9 +93,10 @@
    "type": "cloud",
    "label": "Your workstation, test suite checkout",
    "x": 40,
-   "y": 160,
-   "w": 1080,
-   "h": 460
+   "y": 120,
+   "w": 918,
+   "h": 380,
+   "fit": true
   }
  ]
 }

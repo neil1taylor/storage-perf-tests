@@ -1,6 +1,4 @@
 {
- "width": 1280,
- "height": 640,
  "title": "ODF 4.21 pools compared in the team notes",
  "legend": [
   "Bold: pools compared in the team notes",
@@ -8,20 +6,19 @@
   "2  erasure coded pool with 4 data and 2 parity chunks",
   "Grey: the VMs and OSDs, which are the same for both pools"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "a",
    "icon": "KubeVirtVM",
    "label": "300 VMs per pool\nblock sizes 4k to 2m",
-   "x": 72,
+   "x": 63,
    "y": 290
   },
   {
    "id": "b",
    "icon": "CephPool",
    "label": "3-way replica pool\nrbd-virtualization class",
-   "x": 520,
+   "x": 386,
    "y": 220,
    "new": true,
    "callout": 1
@@ -30,7 +27,7 @@
    "id": "c",
    "icon": "CephPool",
    "label": "EC 4+2 pool\nodf-ec-block-k4p2",
-   "x": 520,
+   "x": 386,
    "y": 390,
    "new": true,
    "callout": 2
@@ -39,7 +36,7 @@
    "id": "d",
    "icon": "CephOSD",
    "label": "96 OSDs shared by both pools\nCPU request 2, limit 4; RAM 24G",
-   "x": 940,
+   "x": 688,
    "y": 300
   }
  ],
@@ -72,8 +69,9 @@
    "label": "ROKS cluster with 6 ODF storage nodes (mx3d.metal.192x2048, 96 OSDs)",
    "x": 40,
    "y": 150,
-   "w": 1200,
-   "h": 380
+   "w": 864,
+   "h": 380,
+   "fit": true
   }
  ]
 }

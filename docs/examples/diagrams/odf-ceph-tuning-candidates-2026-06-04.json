@@ -1,6 +1,4 @@
 {
- "width": 1280,
- "height": 640,
  "title": "Three places a tuning change can be applied",
  "legend": [
   "Bold: tuning paths compared in this page",
@@ -9,13 +7,12 @@
   "3  New StorageClass: parameters are fixed once created",
   "Grey: the VMs, OSDs and pool that the paths change"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "p",
    "icon": "Code",
    "label": "VM template\nvm-template.yaml (Path B)",
-   "x": 72,
+   "x": 63,
    "y": 200,
    "new": true,
    "callout": 1
@@ -24,7 +21,7 @@
    "id": "q",
    "icon": "Code",
    "label": "StorageCluster cephConfig\nmanaged resources (Path A)",
-   "x": 72,
+   "x": 63,
    "y": 300,
    "new": true,
    "callout": 2
@@ -33,7 +30,7 @@
    "id": "r",
    "icon": "Code",
    "label": "Sibling StorageClass\nnew mapOptions (Path C)",
-   "x": 72,
+   "x": 63,
    "y": 400,
    "new": true,
    "callout": 3
@@ -42,21 +39,21 @@
    "id": "v",
    "icon": "KubeVirtVM",
    "label": "Test VMs",
-   "x": 520,
+   "x": 386,
    "y": 200
   },
   {
    "id": "o",
    "icon": "CephOSD",
    "label": "24 OSDs",
-   "x": 520,
+   "x": 386,
    "y": 300
   },
   {
    "id": "s",
    "icon": "CephPool",
    "label": "Pool rep3-virt",
-   "x": 900,
+   "x": 659,
    "y": 300
   }
  ],
@@ -76,11 +73,11 @@
    "entry": "right",
    "waypoints": [
     [
-     1020,
+     746,
      424
     ],
     [
-     1020,
+     746,
      324
     ]
    ]
@@ -92,7 +89,7 @@
    "entry": "top",
    "waypoints": [
     [
-     924,
+     676,
      224
     ]
    ]
@@ -110,8 +107,9 @@
    "label": "ROKS cluster: managed ODF",
    "x": 40,
    "y": 150,
-   "w": 1200,
-   "h": 380
+   "w": 864,
+   "h": 380,
+   "fit": true
   }
  ]
 }

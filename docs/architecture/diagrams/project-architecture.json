@@ -1,9 +1,7 @@
 {
- "width": 1280,
- "height": 640,
  "title": "Project architecture: scripts run in numbered order",
  "legend": [
-  "Bold and numbered: the pipeline stages, left to right",
+  "Bold and numbered: the pipeline stages in run order (the lower row runs right to left); 7 feeds stage 3",
   "1  00-config.sh settings",
   "2  01 to 03 storage setup",
   "3  04-run-tests.sh main loop",
@@ -12,41 +10,43 @@
   "6  07-cleanup.sh",
   "7  lib/ helpers, cloud-init, templates"
  ],
- "legend_width": 560,
  "nodes": [
   {
    "id": "cfg",
    "icon": "Code",
    "label": "00-config.sh\nsettings",
-   "x": 70,
-   "y": 244,
+   "x": 110,
+   "y": 150,
    "new": true,
-   "callout": 1
+   "callout": 1,
+   "label_side": "top"
   },
   {
    "id": "setup",
    "icon": "Schematics",
    "label": "01 to 03\nstorage setup",
-   "x": 270,
-   "y": 244,
+   "x": 320,
+   "y": 150,
    "new": true,
-   "callout": 2
+   "callout": 2,
+   "label_side": "top"
   },
   {
    "id": "run",
    "icon": "VirtualServer",
    "label": "04-run-tests.sh\nmain loop",
-   "x": 470,
-   "y": 244,
+   "x": 530,
+   "y": 150,
    "new": true,
-   "callout": 3
+   "callout": 3,
+   "label_side": "top"
   },
   {
    "id": "collect",
    "icon": "Logging",
    "label": "05-collect-\nresults.sh",
-   "x": 670,
-   "y": 244,
+   "x": 530,
+   "y": 290,
    "new": true,
    "callout": 4
   },
@@ -54,8 +54,8 @@
    "id": "report",
    "icon": "Analytics",
    "label": "06-generate-\nreport.sh",
-   "x": 870,
-   "y": 244,
+   "x": 320,
+   "y": 290,
    "new": true,
    "callout": 5
   },
@@ -63,8 +63,8 @@
    "id": "clean",
    "icon": "Backup",
    "label": "07-cleanup.sh",
-   "x": 1070,
-   "y": 244,
+   "x": 110,
+   "y": 290,
    "new": true,
    "callout": 6
   },
@@ -72,10 +72,11 @@
    "id": "libs",
    "icon": "Code",
    "label": "lib/ helpers,\ncloud-init, templates",
-   "x": 470,
-   "y": 474,
+   "x": 740,
+   "y": 150,
    "new": true,
-   "callout": 7
+   "callout": 7,
+   "label_side": "top"
   }
  ],
  "edges": [
@@ -89,7 +90,9 @@
   },
   {
    "from": "run",
-   "to": "collect"
+   "to": "collect",
+   "exit": "bottom",
+   "entry": "top"
   },
   {
    "from": "collect",
@@ -103,8 +106,8 @@
    "from": "libs",
    "to": "run",
    "arrow": "end",
-   "exit": "top",
-   "entry": "bottom"
+   "exit": "left",
+   "entry": "right"
   }
  ]
 }
