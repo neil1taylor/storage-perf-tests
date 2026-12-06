@@ -445,8 +445,7 @@ The MZ ranking ran on the MZ cluster in us-south (3 AZs). The SZ ranking ran on 
 **Test matrix:** 7 ODF pools x 3 tests (random-rw/4k, sequential-rw/1M, mixed-70-30/4k), medium VM, 150Gi PVC, 60s runtime.
 
 **Reports:**
-- The MZ ranking report: download `ranking-perf-20260228-164717.html` from this page.
-- The MZ against SZ comparison: download `compare-perf-20260228-164717-vs-perf-20260227-203655.html` from this page.
+- The MZ against SZ comparison: download [mz-vs-sz-comparison.html](examples/mz-vs-sz-comparison.html) from this page.
 
 The unmanaged_sz cluster has no ranking run, so it has no ranking data here.
 
@@ -511,7 +510,7 @@ Write p99 latency increased 27-182% across all pools. The most dramatic impact i
 
 ## Where these come from
 
-- Test suite files: `reports/compare-perf-20260228-164717-vs-perf-20260227-203655.html` and `reports/ranking-perf-20260228-164717.html` (ranking data), plus the cluster inspection notes.
+- Test suite files: the MZ against SZ comparison, [mz-vs-sz-comparison.html](examples/mz-vs-sz-comparison.html), plus the cluster inspection notes. The ranking report of the MZ run (`ranking-perf-20260228-164717.html`) is not published.
 - [IBM Cloud: Understanding OpenShift Data Foundation](https://cloud.ibm.com/docs/openshift?topic=openshift-ocs-storage-prep)
 - [Ceph CRUSH maps](https://docs.ceph.com/en/reef/rados/operations/crush-map/)
 - [Ceph placement groups](https://docs.ceph.com/en/reef/rados/operations/placement-groups/)

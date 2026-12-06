@@ -33,7 +33,7 @@ This page provides detailed setup instructions for everything you need before ru
 
 - An IBM Cloud account that can create a ROKS cluster.
 - A workstation where you can install CLI tools.
-- The test suite files. Download them from this page into a folder named `storage-perf-tests`: the scripts `00-config.sh` to `10-run-scale-test-tuned.sh` and `run-all.sh`, and the `lib/`, `fio-profiles/`, `cloud-init/` and `vm-templates/` folders. Every command in the guides runs from that folder.
+- The test suite files. Download them from this page as one file, [storage-perf-tests.tar.gz](../../storage-perf-tests.tar.gz). Unpack it: the files are in a folder named `storage-perf-tests`: the scripts `00-config.sh` to `10-run-scale-test-tuned.sh` and `run-all.sh`, and the `lib/`, `fio-profiles/`, `cloud-init/` and `vm-templates/` folders. Every command in the guides runs from that folder.
 
 ## Step 1: Check the IBM Cloud ROKS cluster
 
