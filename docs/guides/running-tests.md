@@ -455,6 +455,6 @@ Shows what would be deleted without actually deleting anything. Always run this 
 
 ## Where these come from
 
-- The steps follow the scripts `01-setup-storage-pools.sh` to `07-cleanup.sh` and `run-all.sh` in this repository.
+- The steps follow the scripts `01-setup-storage-pools.sh` to `07-cleanup.sh` and `run-all.sh` in the test suite files (see [Prepare a ROKS cluster and tools](../guides/prerequisites.md)).
 - fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
 - Red Hat OpenShift Data Foundation documentation: [https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)

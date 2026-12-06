@@ -37,14 +37,14 @@ The compared clusters are:
 
 ## Cluster Infrastructure
 
-| Property | **MZ** (ocp-virt-mz-cluster) | **SZ** (ocp-virt-420-cluster) | **unmanaged_sz** (szocp) |
+| Property | **MZ** | **SZ** | **unmanaged_sz** |
 |---|---|---|---|
 | Platform | ROKS managed | ROKS managed | Self-managed OCP |
 | Region | us-south | eu-de | n/a (no topology labels) |
 | Zones | 3 (us-south-1, -2, -3) | 1 (eu-de-1) | 0 (no zone labels) |
 | Workers | 3 (1 per zone) | 3 (all same zone) | 3 (compact: control+worker) |
 | Instance type | bx2d.metal.96x384 | bx2d.metal.96x384 | 96 vCPU, ~377 GiB RAM (BM/NVMe) |
-| OCP version | v1.33.6 | v1.33.6 | 4.20.15 |
+| Kubernetes version (MZ, SZ) and OCP version (unmanaged_sz) | v1.33.6 | v1.33.6 | 4.20.15 |
 | ODF version | 4.19.10 | 4.19.10 | 4.20.7-rhodf |
 | Ceph version | Squid 19.2.1-292 | Squid 19.2.1-292 | Squid 19.2.1-331 |
 
@@ -445,8 +445,8 @@ The MZ ranking ran on the MZ cluster in us-south (3 AZs). The SZ ranking ran on 
 **Test matrix:** 7 ODF pools x 3 tests (random-rw/4k, sequential-rw/1M, mixed-70-30/4k), medium VM, 150Gi PVC, 60s runtime.
 
 **Reports:**
-- [MZ Ranking](ranking-perf-20260228-164717.html)
-- [MZ vs SZ Comparison](compare-perf-20260228-164717-vs-perf-20260227-203655.html)
+- The MZ ranking report: download `ranking-perf-20260228-164717.html` from this page.
+- The MZ against SZ comparison: download `compare-perf-20260228-164717-vs-perf-20260227-203655.html` from this page.
 
 The unmanaged_sz cluster has no ranking run, so it has no ranking data here.
 
@@ -511,7 +511,7 @@ Write p99 latency increased 27-182% across all pools. The most dramatic impact i
 
 ## Where these come from
 
-- Repository files: `reports/compare-perf-20260228-164717-vs-perf-20260227-203655.html` and `reports/ranking-perf-20260228-164717.html` (ranking data), plus the cluster inspection notes. See `evidence/odf-cluster-comparison.md`.
+- Test suite files: `reports/compare-perf-20260228-164717-vs-perf-20260227-203655.html` and `reports/ranking-perf-20260228-164717.html` (ranking data), plus the cluster inspection notes.
 - [IBM Cloud: Understanding OpenShift Data Foundation](https://cloud.ibm.com/docs/openshift?topic=openshift-ocs-storage-prep)
 - [Ceph CRUSH maps](https://docs.ceph.com/en/reef/rados/operations/crush-map/)
 - [Ceph placement groups](https://docs.ceph.com/en/reef/rados/operations/placement-groups/)

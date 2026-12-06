@@ -276,7 +276,7 @@ Then inspect `/tmp/debug-vm.yaml` for correctness.
 
 ## Where these come from
 
-- Repository files: `lib/vm-helpers.sh` (`render_fio_profile`, `render_cloud_init`, `create_test_vm`, `replace_fio_job`, `restart_fio_service`), `fio-profiles/*.fio`, `cloud-init/fio-runner.yaml`, `vm-templates/vm-template.yaml`
+- Test suite files: `lib/vm-helpers.sh` (`render_fio_profile`, `render_cloud_init`, `create_test_vm`, `replace_fio_job`, `restart_fio_service`), `fio-profiles/*.fio`, `cloud-init/fio-runner.yaml`, `vm-templates/vm-template.yaml`
 - [cloud-init documentation](https://cloudinit.readthedocs.io/en/latest/)
 - [KubeVirt user guide](https://kubevirt.io/user-guide/)
 - [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)

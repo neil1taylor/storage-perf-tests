@@ -13,3 +13,5 @@
 | 10 GB/s sequential read fits network saturation; 22k IOPS per OSD saturation | Source page reasoning. Not isolated by a test |
 
 Wording changes: date, kubeconfig path and the "Test 1" numbering removed. "Action required" and "Decision" wording became plain statements. The empty checkbox pre-requisite list became a sentence.
+
+Page-standard pass (6 Dec 2026): PG line corrected to about 233 PG replicas per OSD. The pool table sums to 1,865 PGs (1024+16+512+256+1+7x8), all size 3, over 24 OSDs, so 1,865 x 3 / 24 = 233. The earlier 78 per OSD counted PGs, not replicas. The pointer to this evidence file was removed from the page.

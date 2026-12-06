@@ -59,6 +59,17 @@ The steps use these placeholders. Replace each one once and keep the value.
 - `go` (for building from source)
 - `kustomize` v5.0.1+ (the deploy script installs it if missing)
 
+### Driver files
+
+The deploy scripts, manifests and the SecurityContextConstraints file in this guide come from IBM's open-source driver repository. Clone it and run every command in the guide from its top folder:
+
+```bash
+git clone https://github.com/IBM/ibm-vpc-file-csi-driver.git
+cd ibm-vpc-file-csi-driver
+```
+
+The folder `deploy/kubernetes/overlays/dev/` holds the files that Step 4 edits.
+
 ### IAM API Key
 
 An IBM Cloud IAM API key with VPC infrastructure permissions:
@@ -136,8 +147,6 @@ The image requires an authenticated pull from `icr.io`. Your cluster will need a
 
 > **Building from source** (only if you need a custom build):
 > ```bash
-> git clone https://github.com/IBM/ibm-vpc-file-csi-driver.git
-> cd ibm-vpc-file-csi-driver
 > make buildimage
 > # Produces ibm-vpc-file-csi-driver:latest-amd64
 > # Push to your own registry and update the kustomize overlay accordingly

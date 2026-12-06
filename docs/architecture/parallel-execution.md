@@ -243,6 +243,6 @@ For the full breakdown of how VM groups and permutations work, see [Test Matrix 
 
 ## Where these come from
 
-- Repository files: `04-run-tests.sh` (function `calculate_max_parallel_pools`, dispatch loop, `cleanup_on_exit`), `lib/vm-helpers.sh`, `lib/wait-helpers.sh`
+- Test suite files: `04-run-tests.sh` (function `calculate_max_parallel_pools`, dispatch loop, `cleanup_on_exit`), `lib/vm-helpers.sh`, `lib/wait-helpers.sh`
 - [Kubernetes: components](https://kubernetes.io/docs/concepts/overview/components/)
 - [Kubernetes: pods](https://kubernetes.io/docs/concepts/workloads/pods/)

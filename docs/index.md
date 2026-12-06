@@ -2,8 +2,6 @@
 
 Find the concept pages, guides, findings and architecture notes for testing VM storage on IBM Cloud ROKS with OpenShift Virtualization, ODF and File CSI.
 
-[Back to README](../README.md)
-
 This documentation covers how to understand, run and interpret the VM storage performance benchmarking suite for IBM Cloud ROKS with OpenShift Virtualization.
 
 ![Four documentation sections: concepts lead to guides, guides lead to findings, and architecture and the glossary sit beside them.](images/index.drawio.svg)
@@ -25,9 +23,13 @@ This documentation covers how to understand, run and interpret the VM storage pe
 - **fio (Flexible I/O Tester)**: The benchmark tool the suite runs inside each VM.
 
 
+## Get the test suite
+
+The guides run a set of scripts: `00-config.sh` to `10-run-scale-test-tuned.sh`, `run-all.sh`, and the `lib/`, `fio-profiles/`, `cloud-init/` and `vm-templates/` folders. Download them from this page into a folder named `storage-perf-tests`. [Prepare a ROKS cluster and tools](guides/prerequisites.md) lists the other requirements.
+
 ## Who Is This For?
 
-- **Just want the bottom line — which settings actually matter?** See [In Plain English: What To Configure](../README.md#in-plain-english-what-to-configure) on the README. Two settings, plain language, no storage jargon required.
+- **Just want the bottom line — which settings actually matter?** See [ODF Performance Best Practices](guides/odf-performance-best-practices.md), which opens with a plain-language summary of the settings that matter.
 - **New to Kubernetes/OpenShift?** Start with the [Concepts](#concepts) section.
 - **Setting up an ODF cluster for VM workloads?** See [ODF Performance Best Practices](guides/odf-performance-best-practices.md).
 - **Want to create a custom Ceph pool?** See the [CephBlockPool Setup Guide](guides/ceph-pool-setup.md).
@@ -126,4 +128,3 @@ Deep-dive into how the test suite works internally.
 - [Red Hat OpenShift Data Foundation documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
 - [KubeVirt user guide](https://kubevirt.io/user-guide/)
 - [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)
-- Repository files: `README.md`, and the page list in `docs/`

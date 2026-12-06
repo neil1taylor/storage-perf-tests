@@ -193,4 +193,4 @@ spec:
 - [Ceph pools](https://docs.ceph.com/en/latest/rados/operations/pools/)
 - [Ceph CRUSH maps](https://docs.ceph.com/en/latest/rados/operations/crush-map/)
 - [Red Hat OpenShift Data Foundation documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
-- Repository files: `00-config.sh` (`ODF_POOLS`)
+- Test suite files: `00-config.sh` (`ODF_POOLS`)

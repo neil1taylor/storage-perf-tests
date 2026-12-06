@@ -254,5 +254,5 @@ Simulates a **data/AI pipeline workload** with large sequential I/O, streaming p
 
 ## Where these come from
 
-- Repository files: `fio-profiles/sequential-rw.fio`, `random-rw.fio`, `mixed-70-30.fio`, `db-oltp.fio`, `app-server.fio`, `data-pipeline.fio`, `mixed-70-30-rated.fio`; `00-config.sh` (`FIO_IODEPTH`, `FIO_NUMJOBS`, `FIO_PROFILES`, `FIO_FIXED_BS_PROFILES`)
+- Test suite files: `fio-profiles/sequential-rw.fio`, `random-rw.fio`, `mixed-70-30.fio`, `db-oltp.fio`, `app-server.fio`, `data-pipeline.fio`, `mixed-70-30-rated.fio`; `00-config.sh` (`FIO_IODEPTH`, `FIO_NUMJOBS`, `FIO_PROFILES`, `FIO_FIXED_BS_PROFILES`)
 - [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)

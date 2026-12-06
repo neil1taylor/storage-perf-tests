@@ -184,4 +184,4 @@ Read [Test iothreads and Ceph settings on ODF](odf-ceph-tuning-followup-2026-06-
 - [Ceph Reef: 1 or 2 OSDs per NVMe (ceph.io blog)](https://ceph.io/en/news/blog/2023/reef-osds-per-nvme/)
 - [Scaling virtio-blk disk I/O with IOThread Virtqueue Mapping (Red Hat Developer)](https://developers.redhat.com/articles/2024/09/05/scaling-virtio-blk-disk-io-iothread-virtqueue-mapping)
 - [OCS operator `cephcluster.go` source](https://github.com/red-hat-storage/ocs-operator/blob/main/controllers/storagecluster/cephcluster.go)
-- Repository files: `lib/tune-helpers.sh`, `vm-templates/vm-template.yaml`. See `evidence/odf-ceph-tuning-candidates.md`.
+- Test suite files: `lib/tune-helpers.sh`, `vm-templates/vm-template.yaml`.

@@ -375,4 +375,4 @@ For encrypted volumes (LUKS), snapshots work at the RBD layer (under the encrypt
 - [Kubernetes: volume snapshots](https://kubernetes.io/docs/concepts/storage/volume-snapshots/)
 - [Red Hat OpenShift Container Platform documentation](https://docs.redhat.com/en/documentation/openshift_container_platform)
 - [Kubernetes: persistent volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)
-- Repository files: `vm-templates/vm-template.yaml`, `cloud-init/fio-runner.yaml`, `00-config.sh` (`VM_SIZES`), `lib/vm-helpers.sh`
+- Test suite files: `vm-templates/vm-template.yaml`, `cloud-init/fio-runner.yaml`, `00-config.sh` (`VM_SIZES`), `lib/vm-helpers.sh`

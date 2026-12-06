@@ -130,7 +130,7 @@ See [Erasure Coding Explained](erasure-coding-explained.md) for a deep dive. In 
 | **ec-2-2** | Erasure Coded | k=2, m=2 | 2.0x | Survives 2 OSD failures | Continues (degraded) | 4 |
 | **ec-4-2** | Erasure Coded | k=4, m=2 | 1.5x | Survives 2 OSD failures | Continues (degraded) | 6 |
 
-`00-config.sh` also defines `rep1`, which keeps one copy. It is for measuring the hardware ceiling only: if any host dies, data is lost (README, "Running data with only one copy").
+`00-config.sh` also defines `rep1`, which keeps one copy. It is for measuring the hardware ceiling only: if any host dies, data is lost.
 
 **Note on rep2 availability:** With `requireSafeReplicaSize: true` (set on all pools the suite creates), rep2's `min_size` equals its `size` (both 2). This means I/O blocks when even one OSD is down — the data is still durable (one copy survives) but the PG cannot serve reads or writes until both copies are available. Rep3 tolerates one OSD down because 2 remaining copies still meet its `min_size=2`. See the [CephBlockPool Setup Guide — requireSafeReplicaSize](../guides/ceph-pool-setup.md#requiresafereplicasize-and-min_size--availability-vs-durability) for details.
 
@@ -339,4 +339,4 @@ oc exec -n openshift-storage $(oc get pods -n openshift-storage -l app=rook-ceph
 - [Lenovo Press: scalable vSAN architectures](https://lenovopress.lenovo.com/lp1872-scalable-vmware-vsan-storage-architectures-on-lenovo-thinkagile-vx)
 - [StorageReview: vSAN HCIBench performance](https://www.storagereview.com/vmware_virtual_san_review_hcibench_synthetic_performance)
 - [VMware HCIBench](https://flings.vmware.com/hcibench)
-- Repository files: `00-config.sh` (`ODF_POOLS`), `01-setup-storage-pools.sh`, `README.md`
+- Test suite files: `00-config.sh` (`ODF_POOLS`), `01-setup-storage-pools.sh`

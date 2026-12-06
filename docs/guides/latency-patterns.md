@@ -265,4 +265,4 @@ The key difference is **PVC bind time**: Pool CSI binds PVCs almost instantly fr
 - Ceph pools: [https://docs.ceph.com/en/latest/rados/operations/pools/](https://docs.ceph.com/en/latest/rados/operations/pools/)
 - fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
 - KubeVirt user guide: [https://kubevirt.io/user-guide/](https://kubevirt.io/user-guide/)
-- The latency figures come from the ranking reports in this repository: `docs/ranking-perf-20260228-164717.html` and `docs/compare-perf-20260228-164717-vs-perf-20260227-203655.html`.
+- The latency figures come from the ranking reports in the test suite files (see [Prepare a ROKS cluster and tools](../guides/prerequisites.md)): `docs/ranking-perf-20260228-164717.html` and `docs/compare-perf-20260228-164717-vs-perf-20260227-203655.html`.

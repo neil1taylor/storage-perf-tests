@@ -48,7 +48,6 @@ If you don't speak Ceph and just want to know what to apply:
 
 **Bottom line:** Step 1 (use the OOB virtualization StorageClass) + Step 2 (`performance` profile) + Step 4 (iothreads, already on) covers about 90 % of the tuning value. Add Step 2b if you have latency-sensitive bursts of high concurrency. Stop there unless you specifically need Step 3.
 
-For a non-operator-facing version of this summary (e.g. for a colleague who just wants the bottom line) see [README.md#in-plain-english-what-to-configure](../../README.md#in-plain-english-what-to-configure).
 
 ---
 
@@ -117,7 +116,7 @@ What to do: bind your VM data PVCs to **`ocs-storagecluster-ceph-rbd-virtualizat
 
 What you gain: avoids the **~7× write IOPS penalty** observed on pools missing `exclusive-lock` (write-back caching disabled), and the `rxbounce` correctness fix for guest CRC errors.
 
-Gap: there is no *paired* "with vs without" measurement at the saturation workload. What exists is the historical observation that custom pools without these features were ~7× slower on writes (documented in CLAUDE.md and the latency-patterns guide). The direction is unambiguous.
+Gap: there is no *paired* "with vs without" measurement at the saturation workload. What exists is the historical observation that custom pools without these features were ~7× slower on writes (documented in the latency-patterns guide). The direction is unambiguous.
 
 Cost: none.
 
@@ -305,7 +304,7 @@ The +2% IOPS gain on big-osd sits inside the IOPS reproducibility band (~1%) —
 
 Cost: none observed. Clean win.
 
-Sources: balanced baseline → [ODF OSD resource tuning write-up](../examples/odf-osd-resource-tuning-2026-06-04.md); balanced + iothreads and performance + iothreads → the two tuning runs listed in the evidence file; big-osd cells → [ODF Ceph tuning follow-up write-up](../examples/odf-ceph-tuning-followup-2026-06-06.md) cells A vs C.
+Sources: balanced baseline → [ODF OSD resource tuning write-up](../examples/odf-osd-resource-tuning-2026-06-04.md); balanced + iothreads and performance + iothreads → the two tuning runs described in the ODF Ceph tuning follow-up write-up; big-osd cells → [ODF Ceph tuning follow-up write-up](../examples/odf-ceph-tuning-followup-2026-06-06.md) cells A vs C.
 
 ## Step 5 (opt-in, conditional) — mclock + BlueStore throttle bundle
 
@@ -410,7 +409,7 @@ For VM disks, **always pick the virtualization SC** (or replicate its parameters
 
 In the suite the convention `rep3-virt` references this SC.
 
-Evidence: [latency-patterns.md §"rep3-virt advantage"](latency-patterns.md), [CLAUDE.md "VM-optimized StorageClass features"](../../CLAUDE.md).
+Evidence: [latency-patterns.md §"rep3-virt advantage"](latency-patterns.md).
 
 ## Why setting 2: If you must create a custom pool, match the OOB spec
 
@@ -504,7 +503,7 @@ The relevant constraint for **EC pool feasibility**: EC requires `k + m` unique 
 
 The suite defines all these for portability across cluster sizes and auto-skips when there isn't enough topology. Don't try to force them.
 
-Evidence: [failure-domains-and-topology.md](../concepts/failure-domains-and-topology.md), [CLAUDE.md "Failure domain and CRUSH topology"](../../CLAUDE.md).
+Evidence: [failure-domains-and-topology.md](../concepts/failure-domains-and-topology.md).
 
 ## Why setting 7: `osd_memory_target` — Rook does not always apply it
 
@@ -603,7 +602,7 @@ Being explicit about gaps so you can plan your own validation:
 | Multi-zone / regional ROKS topology | Suite supports it (auto-detects via `detect_cluster_zones()`), but no end-to-end perf comparison published | Run `./run-all.sh --rank` on the regional cluster and compare to the single-zone ranking |
 | VSI-backed ODF | Suite handles VSI auto-detection; performance not characterised at depth in current writeups | Same — `--rank` mode plus a scale test |
 | CephFS at production scale | Architectural notes only (MDS overhead + file-on-fs indirection in KubeVirt) | The suite tests it; reports are in `results/<run>/cephfs-rep3/` |
-| C-state / NIC ring tuning on ROKS | Known +63% seq-read win on `szocp` (self-managed). Blocked on ROKS — no MCP. Use `szocp` for these experiments. | [`project_szocp_nic_rx_ring`](../../) memory record |
+| C-state / NIC ring tuning on ROKS | A +63% sequential-read gain was measured on the self-managed `szocp` cluster. It was not tried on ROKS. | Run the experiment on a self-managed cluster |
 | Workloads beyond mixed-70-30 (write-heavy, large-block streaming) | Ranking trio tests them at single-VM scale; not part of the tune-sweep coverage | Use `--filter` to run targeted profiles, but expect numbers to be one-off rather than tuning-comparable |
 | VM sizes other than `small` at high density | Tune-sweep fixed at small (2 vCPU / 4 GiB). Larger VMs change the per-VM tax | Re-run `--scale-test` with `VM_SIZES=medium` to validate |
 

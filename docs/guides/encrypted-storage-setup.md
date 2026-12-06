@@ -48,7 +48,7 @@ Data at rest on a ROKS bare metal cluster can be encrypted at multiple layers. T
 | **ODF cluster-wide encryption** | All data on Ceph OSDs (dm-crypt on `storageDeviceSet` disks) | Rook-Ceph operator | KMS (Key Protect) |
 | **ODF per-volume (StorageClass) encryption** | Individual RBD volumes (LUKS2) | Ceph CSI driver | KMS (Key Protect), per-volume DEK |
 
-This cluster has all three layers enabled:
+A cluster set up for this test has all three layers enabled:
 - Infrastructure encryption is handled by IBM Cloud on the `bx3d` bare metal NVMe drives.
 - ODF cluster-wide encryption is enabled (`encryption.clusterWide: true` on the StorageCluster CR), encrypting all OSD disks via dm-crypt.
 - Per-volume encryption is available via the `-encrypted` StorageClasses, adding a LUKS2 layer on individual RBD images.
@@ -121,7 +121,7 @@ data:
 | `IBM_KP_BASE_URL` | Regional Key Protect endpoint (must match the instance's region) |
 | `IBM_KP_TOKEN_URL` | IAM token endpoint (always `https://iam.cloud.ibm.com/oidc/token`) |
 
-This ConfigMap is created during ODF installation when encryption with KMS is enabled. On this cluster, the KMS ID is `ocp-virt-420-kp` and the Key Protect instance is in `eu-de`.
+This ConfigMap is created during ODF installation when encryption with KMS is enabled. Use the KMS ID that your ConfigMap defines wherever this page writes `<kms-id>`; the Key Protect instance must be in the region that `IBM_KP_BASE_URL` names.
 
 ### 2. KMS Credentials Secret
 
@@ -203,14 +203,14 @@ The only difference in the StorageClass spec:
 ```diff
   parameters:
 +   encrypted: "true"
-+   encryptionKMSID: ocp-virt-420-kp
++   encryptionKMSID: <kms-id>
 ```
 
 Additionally, the encrypted SC has `cdi.kubevirt.io/clone-strategy: copy` (rather than smart-clone/snapshot) because LUKS metadata makes snapshot-based cloning incompatible. See [Cloning from Unencrypted Sources](#cloning-from-unencrypted-sources) for a critical limitation this creates for VMs.
 
 ## Cluster-Wide Encryption
 
-Independent of per-volume encryption, this cluster has ODF cluster-wide encryption enabled. This is configured on the StorageCluster CR:
+Independent of per-volume encryption, ODF cluster-wide encryption can be enabled. This is configured on the StorageCluster CR:
 
 ```yaml
 spec:

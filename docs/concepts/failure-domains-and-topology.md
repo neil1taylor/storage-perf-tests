@@ -783,4 +783,4 @@ The choice of `failureDomain: host` has a measurable effect on benchmark results
 - [Ceph erasure code](https://docs.ceph.com/en/latest/rados/operations/erasure-code/)
 - [Red Hat OpenShift Data Foundation documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation)
 - [IBM Cloud Red Hat OpenShift documentation](https://cloud.ibm.com/docs/openshift)
-- Repository files: `00-config.sh` (`ODF_POOLS`), `01-setup-storage-pools.sh`, `README.md`
+- Test suite files: `00-config.sh` (`ODF_POOLS`), `01-setup-storage-pools.sh`

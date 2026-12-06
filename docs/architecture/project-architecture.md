@@ -235,4 +235,4 @@ The test suite uses several error-handling strategies:
 - [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)
 - [cloud-init documentation](https://cloudinit.readthedocs.io/en/latest/)
 - [KubeVirt user guide](https://kubevirt.io/user-guide/)
-- Repository files: `00-config.sh` to `07-cleanup.sh`, `08-run-pod-test.sh`, `09-preflight-check.sh`, `09-run-tune-sweep.sh`, `10-run-scale-test-tuned.sh`, `run-all.sh`, `lib/vm-helpers.sh`, `lib/wait-helpers.sh`, `lib/report-helpers.sh`, `lib/tune-helpers.sh`
+- Test suite files: `00-config.sh` to `07-cleanup.sh`, `08-run-pod-test.sh`, `09-preflight-check.sh`, `09-run-tune-sweep.sh`, `10-run-scale-test-tuned.sh`, `run-all.sh`, `lib/vm-helpers.sh`, `lib/wait-helpers.sh`, `lib/report-helpers.sh`, `lib/tune-helpers.sh`

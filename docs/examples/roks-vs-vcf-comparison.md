@@ -148,7 +148,7 @@ Three limits apply to these figures:
 - The ROKS ceilings here (16 and 20 VMs) are lower than the ceilings in [Compare ODF replication, resource profile and scale](odf-replication-scale-comparison.md) (32 and 40 VMs). Both sets come from the same cluster: three `bx2d.metal.96x384` workers with 24 NVMe OSDs, the `mixed-70-30-rated` profile at 500 IOPS per VM and a 5 ms write p99 SLA. The 32 and 40 VM ceilings are at the `balanced` ODF resource profile. The ODF resource profile of the 16 and 20 VM runs is not recorded, and the OSDs had been restarted since the earlier runs. The two sets came from different runs and are not comparable.
 - vSAN `raid5-ftt1` stays at 2 to 4 ms write p99 from 1 to 21 VMs and then rises to 37 ms at 26 VMs and 200 ms at 32 VMs. ROKS `rep2` shows the same shape with a narrower passing band.
 
-An interactive chart with the per-step tables is in [scale-test-roks-vs-vcf-raid5-ftt1.html](scale-test-roks-vs-vcf-raid5-ftt1.html). The VMware input files are described in [vSAN reference data](vsan-reference/README.md).
+An interactive chart with the per-step tables is the file `scale-test-roks-vs-vcf-raid5-ftt1.html`. Download it from this page. The VMware input files are `ramp.csv` and `ramp-summary.json` of the `raid5-ftt1` scale test; the `--roks` and `--vsan-ref` options of `06-generate-report.sh --compare-scale` read them.
 
 ## Write p99 latency
 
@@ -197,11 +197,10 @@ For block-storage VM workloads, ROKS wins or ties on throughput, mixed IOPS and 
 
 - Read [Compare ODF replication, resource profile and scale](odf-replication-scale-comparison.md) for the pool-by-pool ramp data behind the ROKS numbers.
 - Read [Tune ODF OSD resources on ROKS](odf-osd-resource-tuning-2026-06-04.md) to see how OSD CPU and memory change the ROKS ceilings.
-- Read [vSAN reference data](vsan-reference/README.md) to regenerate the scale-test comparison.
 
 ## Where these come from
 
-- Repository files: `reports/results-perf-20260526-214036.csv` (ROKS ranking), `results/scale-test/` and `reports/scale-test-*.html` (ROKS scale test), `vsan-reference/raid5-ftt1/` (VCF scale test). See `evidence/roks-vs-vcf-comparison.md`.
+- Test suite files: `reports/results-perf-20260526-214036.csv` (ROKS ranking), `results/scale-test/` and `reports/scale-test-*.html` (ROKS scale test), `vsan-reference/raid5-ftt1/` (VCF scale test).
 - fio: <https://fio.readthedocs.io/en/latest/fio_doc.html>
 - Ceph erasure coding: <https://docs.ceph.com/en/reef/rados/operations/erasure-code/>
 - Ceph block devices (RBD): <https://docs.ceph.com/en/reef/rbd/>

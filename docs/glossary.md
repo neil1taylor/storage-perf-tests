@@ -192,4 +192,4 @@ The terms are grouped by the layer they belong to. Each entry links to the page 
 - [KubeVirt user guide](https://kubevirt.io/user-guide/)
 - [fio documentation](https://fio.readthedocs.io/en/latest/fio_doc.html)
 - [IBM Cloud Red Hat OpenShift documentation](https://cloud.ibm.com/docs/openshift)
-- Repository files: `00-config.sh`, `04-run-tests.sh`, `01-setup-storage-pools.sh`, `02-setup-file-storage.sh`
+- Test suite files: `00-config.sh`, `04-run-tests.sh`, `01-setup-storage-pools.sh`, `02-setup-file-storage.sh`
