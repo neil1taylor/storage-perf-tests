@@ -25,7 +25,7 @@ This documentation covers how to understand, run and interpret the VM storage pe
 
 ## Get the test suite
 
-The guides run a set of scripts: `00-config.sh` to `10-run-scale-test-tuned.sh`, `run-all.sh`, and the `lib/`, `fio-profiles/`, `cloud-init/` and `vm-templates/` folders. Download them from this page into a folder named `storage-perf-tests`. [Prepare a ROKS cluster and tools](guides/prerequisites.md) lists the other requirements.
+The guides run a set of scripts: `00-config.sh` to `10-run-scale-test-tuned.sh`, `run-all.sh`, and the `lib/`, `fio-profiles/`, `cloud-init/` and `vm-templates/` folders. Download them from this page as one file, [storage-perf-tests.tar.gz](storage-perf-tests.tar.gz). Unpack it: the files are in a folder named `storage-perf-tests`. [Prepare a ROKS cluster and tools](guides/prerequisites.md) lists the other requirements.
 
 ## Who Is This For?
 
