@@ -25,7 +25,7 @@ This documentation covers how to understand, run and interpret the VM storage pe
 
 ## Get the test suite
 
-The guides run a set of scripts: `00-config.sh` to `10-run-scale-test-tuned.sh`, `run-all.sh`, and the `lib/`, `fio-profiles/`, `cloud-init/` and `vm-templates/` folders. Download them from this page as one file, [storage-perf-tests.tar.gz](storage-perf-tests.tar.gz). Unpack it: the files are in a folder named `storage-perf-tests`. [Prepare a ROKS cluster and tools](guides/prerequisites.md) lists the other requirements.
+The guides run a set of scripts: `00-config.sh` to `10-run-scale-test-tuned.sh`, `run-all.sh`, and the `lib/`, `fio-profiles/`, `cloud-init/` and `vm-templates/` folders. Get them from the public repository, [commsology/storage-perf-tests](https://github.com/commsology/storage-perf-tests): clone it or download it as a zip file. Every command in the guides runs from the top folder of the repository. [Prepare a ROKS cluster and tools](guides/prerequisites.md) lists the other requirements.
 
 ## Who Is This For?
 
@@ -102,7 +102,6 @@ Results from this suite and from other teams. The last row was not reproduced by
 | [Choose ODF and Ceph tuning changes to cut write latency](examples/odf-ceph-tuning-candidates-2026-06-04.md) | Tuning paths that survive operator reverts, and their expected effect |
 | [Test iothreads and Ceph settings on ODF rep3-virt](examples/odf-ceph-tuning-followup-2026-06-06.md) | Effect of VM IOThreads and Ceph scheduler settings on p99 latency |
 | [Install the VPC File CSI driver on self-managed OpenShift](install-ibm-vpc-file-csi.md) | Installing the IBM Cloud VPC File CSI driver and confirming it provisions a share |
-| [Compare ODF replica, EC and OSD sizing in IBM team notes](examples/vpcmigrationfactory-odf-findings-2026-10-17.md) | EC against 3-way replica, ODF 4.20 against 4.21, a 303-VM scale test, worker settings, MZR against SZR (from IBM Box notes, not reproduced) |
 
 ## Architecture
 

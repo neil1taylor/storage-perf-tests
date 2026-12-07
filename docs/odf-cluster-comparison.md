@@ -100,7 +100,7 @@ This is the main architectural difference between the clusters.
 |---|---|---|---|
 | **failureDomain** | **zone** | **rack** | **host** |
 | failureDomainKey | `topology.kubernetes.io/zone` | `topology.rook.io/rack` | n/a |
-| failureDomainValues | us-south-1, us-south-2, us-south-3 | rack0, rack1, rack2 | szocp-control-0-{0,1,2} |
+| failureDomainValues | us-south-1, us-south-2, us-south-3 | rack0, rack1, rack2 | node-{0,1,2} |
 | **Failure domain count** | **3 zones** | **3 racks** | **3 hosts** |
 | Replicas survive | Full AZ outage | Single rack/host outage | Single host outage |
 | Mon anti-affinity | `topology.kubernetes.io/zone` | `topology.rook.io/rack` | host (implicit) |
@@ -148,11 +148,11 @@ Key: Single zone with synthetic rack labels. Each worker gets its own rack bucke
 
 ```
 root default (69.9 TiB)
-├── host szocp-control-0-0
+├── host node-0
 │   └── osd.0, osd.2, osd.7, osd.10, osd.12, osd.15, osd.18, osd.22
-├── host szocp-control-0-1
+├── host node-1
 │   └── osd.3, osd.5, osd.8, osd.9, osd.13, osd.19, osd.20, osd.23
-└── host szocp-control-0-2
+└── host node-2
     └── osd.1, osd.4, osd.6, osd.11, osd.14, osd.16, osd.17, osd.21
 ```
 
@@ -364,9 +364,9 @@ Present on SZ only. No custom perf-test StorageClasses exist on MZ or unmanaged_
 
 | Host | OSDs | OSD IDs | Weight |
 |---|---|---|---|
-| szocp-control-0-0 | 8 | osd.0, 2, 7, 10, 12, 15, 18, 22 | 23.3 TiB |
-| szocp-control-0-1 | 8 | osd.3, 5, 8, 9, 13, 19, 20, 23 | 23.3 TiB |
-| szocp-control-0-2 | 8 | osd.1, 4, 6, 11, 14, 16, 17, 21 | 23.3 TiB |
+| node-0 | 8 | osd.0, 2, 7, 10, 12, 15, 18, 22 | 23.3 TiB |
+| node-1 | 8 | osd.3, 5, 8, 9, 13, 19, 20, 23 | 23.3 TiB |
+| node-2 | 8 | osd.1, 4, 6, 11, 14, 16, 17, 21 | 23.3 TiB |
 | **Total** | **24** | | **69.9 TiB** |
 
 **Note:** The MZ cluster shows higher VAR (0.68–2.46) because the cluster was scaled from 3 to 24 OSDs shortly before the check and the PG distribution had not finished rebalancing. The original 3 OSDs (0, 1, 2) still hold more metadata. The unmanaged_sz cluster has perfectly balanced OSD distribution (8 per node) with a flat CRUSH tree.
@@ -505,7 +505,6 @@ Write p99 latency increased 27-182% across all pools. The most dramatic impact i
 ## Next steps
 
 - Read [Compare ODF replication, resource profile and scale on ROKS](examples/odf-replication-scale-comparison.md) for single-zone scale and replica results.
-- Read [Compare ODF replica, EC and OSD sizing in IBM team notes](examples/vpcmigrationfactory-odf-findings-2026-10-17.md) for failure domains on VSI clusters.
 - Read [Read the szocp cluster baseline for ODF testing](szocp-cluster-baseline.md) for the unmanaged_sz cluster.
 
 ## Where these come from

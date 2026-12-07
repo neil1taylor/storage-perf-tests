@@ -461,7 +461,7 @@ ensure_kms_token() {
 
   # The KMS secret name lives in the ocs-kms-connection-details configmap.
   # Older clusters used a hardcoded ibm-kp-secret name; newer ones name the
-  # secret per-cluster (e.g. ocp-virt-420-v2-odf-kms). Read the name from the
+  # secret per-cluster (e.g. my-cluster-odf-kms). Read the name from the
   # configmap so this works on both.
   local kms_secret
   kms_secret=$(oc get cm ocs-kms-connection-details -n "${ODF_NAMESPACE}" \

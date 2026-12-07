@@ -61,7 +61,7 @@
   <div class="header">
     <h1>Multi-Zone vs Single-Zone ODF Performance</h1>
     <div class="subtitle">Impact of cross-AZ replica placement on ODF storage I/O</div>
-    <div class="meta">MZ: perf-20260228-164717 (ocp-virt-mz-cluster, us-south, 3 AZs, failureDomain=zone) &mdash; SZ: perf-20260227-203655 (ocp-virt-420-cluster, eu-de-1, failureDomain=rack)</div>
+    <div class="meta">MZ: perf-20260228-164717 (multi-zone cluster, us-south, 3 AZs, failureDomain=zone) &mdash; SZ: perf-20260227-203655 (single-zone cluster, eu-de-1, failureDomain=rack)</div>
   </div>
   <div class="container">
 
@@ -77,7 +77,7 @@
         <div class="card">
           <div class="conditions-grid">
             <div class="condition-card">
-              <h4><span class="platform-badge badge-mz">MZ</span> Multi-Zone (ocp-virt-mz-cluster)</h4>
+              <h4><span class="platform-badge badge-mz">MZ</span> Multi-Zone (multi-zone cluster)</h4>
               <dl class="detail-grid">
                 <dt>Region</dt><dd>us-south (3 AZs)</dd>
                 <dt>Workers</dt><dd>3x bx2d.metal.96x384 (1 per AZ)</dd>
@@ -90,7 +90,7 @@
               </dl>
             </div>
             <div class="condition-card">
-              <h4><span class="platform-badge badge-sz">SZ</span> Single-Zone (ocp-virt-420-cluster)</h4>
+              <h4><span class="platform-badge badge-sz">SZ</span> Single-Zone (single-zone cluster)</h4>
               <dl class="detail-grid">
                 <dt>Region</dt><dd>eu-de (1 AZ)</dd>
                 <dt>Workers</dt><dd>3x bx2d.metal.96x384 (same zone)</dd>

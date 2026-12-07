@@ -210,11 +210,12 @@ test_render_cstate_machineconfig() {
   # If oc is present, sanity-check the YAML structure with client-side dry-run.
   # NOTE: this errors with "no matches for kind" when the local oc client cache
   # doesn't know about the MachineConfig CRD (common offline). Treat that case
-  # as "can't validate" and proceed; only fail on other oc errors.
+  # as "can't validate" and proceed; only fail on other oc errors. It also errors
+  # with "couldn't get current server API group list" when no cluster is reachable.
   if command -v oc &>/dev/null; then
     local oc_out
     if ! oc_out=$(oc apply --dry-run=client -f "${tmp}" 2>&1); then
-      if ! echo "${oc_out}" | grep -q "no matches for kind"; then
+      if ! echo "${oc_out}" | grep -q -E "no matches for kind|couldn't get current server API group list"; then
         _fail "oc client-side validation failed: ${oc_out}"
         rm -f "${tmp}"
         return

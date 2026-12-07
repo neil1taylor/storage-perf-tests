@@ -11,21 +11,21 @@
   {
    "id": "n0",
    "icon": "BareMetal",
-   "label": "szocp-control-0-0\n10.68.1.4",
+   "label": "node-0\n10.0.0.4",
    "x": 98,
    "y": 230
   },
   {
    "id": "n1",
    "icon": "BareMetal",
-   "label": "szocp-control-0-1\n10.68.1.6",
+   "label": "node-1\n10.0.0.6",
    "x": 98,
    "y": 330
   },
   {
    "id": "n2",
    "icon": "BareMetal",
-   "label": "szocp-control-0-2\n10.68.1.5",
+   "label": "node-2\n10.0.0.5",
    "x": 98,
    "y": 430
   },

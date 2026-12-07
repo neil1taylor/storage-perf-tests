@@ -200,7 +200,7 @@ For block-storage VM workloads, ROKS wins or ties on throughput, mixed IOPS and 
 
 ## Where these come from
 
-- Test suite files: `reports/results-perf-20260526-214036.csv` (ROKS ranking), `results/scale-test/` and `reports/scale-test-*.html` (ROKS scale test), `vsan-reference/raid5-ftt1/` (VCF scale test).
+- Run output kept by the author and not published here: `reports/results-perf-20260526-214036.csv` (ROKS ranking), `results/scale-test/` and `reports/scale-test-*.html` (ROKS scale test), `vsan-reference/raid5-ftt1/` (VCF scale test; the example scale-test report is `scale-test-roks-vs-vcf-raid5-ftt1.html` in this folder).
 - fio: <https://fio.readthedocs.io/en/latest/fio_doc.html>
 - Ceph erasure coding: <https://docs.ceph.com/en/reef/rados/operations/erasure-code/>
 - Ceph block devices (RBD): <https://docs.ceph.com/en/reef/rbd/>
