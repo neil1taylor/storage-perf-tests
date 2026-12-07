@@ -1,7 +1,7 @@
 # VM Storage Migration
 
 Migrate OpenShift Virtualization VMs from one StorageClass to another. Built
-alongside the `storage_perf_tests` perf-benchmarking suite so the same
+alongside the storage performance test suite in this repository so the same
 operator who used the suite to **pick** a winning StorageClass can also use
 this tool to **move** existing VMs onto that winner without rebuilding them.
 
@@ -208,8 +208,8 @@ provision the target PVC and the clone hangs in `CloneInProgress`. Either:
 - Pick a target SC whose minimum the source PVC size satisfies, or
 - Resize the source PVC up before migrating.
 
-This is already documented in the project `CLAUDE.md` ("PVC size
-minimums").
+Look up the minimum PVC size of the target StorageClass before you
+migrate.
 
 ### 2. Slow failure when the target PVC can't provision
 

@@ -243,6 +243,6 @@ Read [Test iothreads and Ceph settings on ODF](odf-ceph-tuning-followup-2026-06-
 
 ## Where these come from
 
-- Repository files `results/tune-20260604-123923/`, `results/tune-20260604-135830/` and the matching `reports/tune-sweep-*.html`.
+- Run output kept by the author and not published here: `results/tune-20260604-123923/`, `results/tune-20260604-135830/` and the matching `reports/tune-sweep-*.html`.
 - [OCS operator `resources.go`](https://github.com/red-hat-storage/ocs-operator/blob/main/controllers/storagecluster/resources.go)
 - [Ceph hardware recommendations](https://docs.ceph.com/en/reef/start/hardware-recommendations/)

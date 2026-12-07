@@ -381,7 +381,7 @@ Capacity by configuration on a 3-node bare metal ROKS cluster running VMs on RBD
 
 ## Where these come from
 
-- Repository files `reports/scale-test-*.html`, `results/scale-test/`, `reports/results-perf-20260526-214036.csv`.
+- Run output kept by the author and not published here: `reports/scale-test-*.html`, `results/scale-test/`, `reports/results-perf-20260526-214036.csv`.
 - [Ceph placement groups](https://docs.ceph.com/en/reef/rados/operations/placement-groups/)
 - [Ceph block device (RBD)](https://docs.ceph.com/en/reef/rbd/)
 - [IBM Cloud File Storage for VPC profiles](https://cloud.ibm.com/docs/vpc?topic=vpc-file-storage-profiles)
