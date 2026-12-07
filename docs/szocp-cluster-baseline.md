@@ -48,9 +48,9 @@ The cluster is `szocp`, a self-managed OpenShift cluster. This page records its 
 
 | Node | Internal IP | Status |
 |------|-------------|--------|
-| szocp-control-0-0.szocp.demosz.cloud | 10.68.1.4 | Ready |
-| szocp-control-0-1.szocp.demosz.cloud | 10.68.1.6 | Ready |
-| szocp-control-0-2.szocp.demosz.cloud | 10.68.1.5 | Ready |
+| node-0.cluster.example.com | 10.0.0.4 | Ready |
+| node-1.cluster.example.com | 10.0.0.6 | Ready |
+| node-2.cluster.example.com | 10.0.0.5 | Ready |
 
 ---
 
@@ -107,11 +107,11 @@ All nodes are lightly loaded. There is headroom for the `Performance` profile an
 
 ```
 root default (69.86 TiB)
-├── host szocp-control-0-0 (23.29 TiB)
+├── host node-0 (23.29 TiB)
 │   └── osd.0, osd.2, osd.7, osd.10, osd.12, osd.15, osd.18, osd.22  (all SSD, 2.91 TiB each)
-├── host szocp-control-0-1 (23.29 TiB)
+├── host node-1 (23.29 TiB)
 │   └── osd.3, osd.5, osd.8, osd.9, osd.13, osd.19, osd.20, osd.23
-└── host szocp-control-0-2 (23.29 TiB)
+└── host node-2 (23.29 TiB)
     └── osd.1, osd.4, osd.6, osd.11, osd.14, osd.16, osd.17, osd.21
 ```
 
@@ -159,7 +159,7 @@ At the time of inspection the cluster reported:
 
 ```
 HEALTH_WARN Slow OSD heartbeats on back (longest 9951ms); Slow OSD heartbeats on front (longest 9951ms)
-  osd.5 to osd.9:  9951 ms (both on node szocp-control-0-1)
+  osd.5 to osd.9:  9951 ms (both on node node-1)
   osd.9 to osd.10: 2406 ms (node-1 to node-0)
 ```
 

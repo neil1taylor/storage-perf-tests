@@ -35,7 +35,7 @@ Tripling per-OSD CPU on a saturated rep3-virt pool raised aggregate IOPS 2.89 ti
 | Read p99 (32 VMs, QD 32, uncapped) | 283.1 ms | 30.0 ms | 9.4 times lower |
 | Write p99 (32 VMs, QD 32, 500 IOPS per VM cap) | 308.3 ms | 158.3 ms | 1.95 times lower |
 
-An IBM internal ROVS test slide states that the default OSD size (4 vCPU and 8 GB per OSD) limits dense VM workloads on ODF. It reports that about 66 percent of host resources per OSD (8 vCPU and 64 GB) lifts IOPS about 2 times. It also reports a latency drop from about 200 ms to under 1 ms for reads and about 2 ms for writes at 200 VMs. That slide used larger hosts, 200 VMs and an effective `performance` profile as its default. This page tests the same lever on a smaller cluster with the default `balanced` profile. The direction of the result matches the slide.
+This page tests the OSD resource lever on a 3-node bare metal cluster with the default `balanced` profile.
 
 ## Cluster
 
@@ -123,7 +123,7 @@ Without the cap, each VM pushes fio as hard as it can, which shows the ceiling o
 | default | 32 | 83,131 | 35,716 | 118,847 | 464.2 | 1.380 | 42.445 | 283.116 | 4.753 | 75.522 | 263.193 |
 | big-osd | 32 | 240,119 | 102,988 | 343,107 | 1,340.3 | 1.742 | 5.319 | 30.015 | 3.164 | 9.680 | 52.691 |
 
-- Aggregate IOPS rose 2.89 times (119 thousand to 343 thousand). The slide reports 2 times. This test started from `balanced` (2 vCPU per OSD) against the slide's effective `performance` baseline (4 vCPU) and tripled the CPU instead of doubling it.
+- Aggregate IOPS rose 2.89 times (119 thousand to 343 thousand). This test started from `balanced` (2 vCPU per OSD) and tripled the CPU.
 - Bandwidth rose 2.89 times (464 to 1,340 MB/s). The block size is constant at 4 KiB, so IOPS and bandwidth move together.
 - Both configs keep the 70/30 mix (83 to 35 on `default`, 240 to 103 on `big-osd`).
 - Read p99 fell 9.4 times (283 ms to 30 ms) and write p99 fell 5.0 times (263 ms to 53 ms). The write path does the most CPU work (3-way replication coordination, journal and BlueStore commit).
@@ -149,7 +149,7 @@ For capacity planning, `big-osd` carries 2.89 times the offered load before the 
 
 Three factors combine:
 
-1. The `default` starts from `balanced` (2 vCPU and 5 GiB per OSD), not `performance`. Going from 2 to 6 vCPU is 3 times. The slide's step from 4 to 8 vCPU is 2 times. The ratio approximates the IOPS lift when the OSDs are the bottleneck.
+1. The `default` starts from `balanced` (2 vCPU and 5 GiB per OSD), not `performance`. Going from 2 to 6 vCPU is 3 times. The ratio approximates the IOPS lift when the OSDs are the bottleneck.
 2. 24 OSDs share all the work. Each rep3 write fans out to 3 of the 24 OSDs. With 1,024 cluster-wide in-flight operations (32 VMs times QD 32), each OSD queue is about 40 to 60 operations deep. Per-OSD CPU then bounds per-OSD throughput.
 3. 4 KiB mixed 70/30 random I/O is CPU-heavy. Each small operation has the same accounting cost, a random pattern prevents streaming-write optimisation and mixed I/O prevents batching of reads or writes.
 
@@ -184,7 +184,7 @@ After a StorageCluster patch, and especially after the override is removed, the 
 
 ### The OSD size must fit next to the VMs
 
-An 8 vCPU and 32 GiB `big-osd` (about 66 percent of host, as in the slide) needs 24 times 8 = 192 vCPU for OSDs plus 32 times 2 = 64 vCPU for VMs, 256 vCPU in total. The cluster has about 240 vCPU allocatable. The 32nd VM stayed Unschedulable for 15 minutes with "Insufficient cpu" and the sweep stopped. At 6 vCPU and 24 GiB the total is 144 plus 64 = 208 vCPU, with about 32 vCPU spare. A larger cluster, or hosts with 128 or more cores, can run 8 vCPU and 64 GiB.
+An 8 vCPU and 32 GiB `big-osd` (about 66 percent of a host) needs 24 times 8 = 192 vCPU for OSDs plus 32 times 2 = 64 vCPU for VMs, 256 vCPU in total. The cluster has about 240 vCPU allocatable. The 32nd VM stayed Unschedulable for 15 minutes with "Insufficient cpu" and the sweep stopped. At 6 vCPU and 24 GiB the total is 144 plus 64 = 208 vCPU, with about 32 vCPU spare. A larger cluster, or hosts with 128 or more cores, can run 8 vCPU and 64 GiB.
 
 ## Reproduce the runs
 
@@ -216,10 +216,10 @@ Each run takes about 25 to 30 minutes, including OSD apply, workload and restore
 
 ## Limits of the test
 
-- **Scale.** The slide's claims are at 200 VMs. This test used 32 VMs. The direction of the result holds. The multiplier on another cluster differs.
+- **Scale.** This test used 32 VMs. Denser workloads were not tested. The multiplier on another cluster, or at another VM count, differs.
 - **Workload.** 4 KiB mixed 70/30 random I/O is the case where OSD CPU matters most. Sequential or larger-block workloads show a smaller lift. A pure-read workload barely moves.
 - **Storage tier.** Only `rep3-virt` was tested. EC pools, CephFS and `rep2` give different magnitudes.
-- **C-state lever.** The slide's resources plus `cstate-off` variant cannot run on ROKS managed workers. These numbers match the slide's resources-only variant.
+- **C-state lever.** The `cstate-off` variants cannot run on ROKS managed workers, so these numbers measure the resource change only.
 - **Host memory.** The cluster has 384 GiB per host, so the test used 6 vCPU and 24 GiB per OSD instead of 8 vCPU and 64 GiB.
 - **SLA.** Neither config meets the 5 ms write p99 SLA at this density. Fewer VMs or more OSDs are needed to meet it.
 
@@ -227,8 +227,7 @@ Each run takes about 25 to 30 minutes, including OSD apply, workload and restore
 
 1. The override path for per-OSD resources in OCS operator 4.20 and later is `StorageCluster.spec.storageDeviceSets[i].resources`. `spec.resources.osd` is dropped in `getDaemonResources`.
 2. At 32 VMs on `rep3-virt` on this hardware, OSD CPU is the main limit on throughput and tail latency for 4 KiB mixed random workloads. Tripling per-OSD CPU raised IOPS and bandwidth 2.89 times, cut write p99 5 times (uncapped) or 1.95 times (rate-capped) and cut read p99 9.4 times (uncapped).
-3. The direction of the IBM ROVS result holds on ROKS bare metal. The magnitudes differ because the baselines differ and host capacity limits the OSD size.
-4. The suite mechanism works end to end: snapshot, apply, wait for convergence, workload, restore, wait for revert and report.
+3. The suite mechanism works end to end: snapshot, apply, wait for convergence, workload, restore, wait for revert and report.
 
 The data does not show that `big-osd` is the right production size, because that depends on density, workload mix and SLA. It does not show that 8 vCPU and 64 GiB is needed or enough, that the lift scales linearly with VM count or QD, or that ODF 4.20.7 alone is affected. The `getDaemonResources` suppression exists in the OCS operator code at 4.18, 4.19 and main.
 

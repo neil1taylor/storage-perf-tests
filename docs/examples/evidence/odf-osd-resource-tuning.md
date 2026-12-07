@@ -13,7 +13,6 @@ Paths are in the storage-perf-tests main checkout.
 | OCS operator `getDaemonResources` code excerpt | Source page quoting `internal/controller/storagecluster/resources.go` at HEAD on 4 June 2026. Not re-fetched. Gap |
 | Reconcile lag about 30 s; 3 to 4 minute rolling restart | Source page (measured by the author during the work). Gap |
 | Capacity fit arithmetic (192 + 64 vCPU; 144 + 64 vCPU) | Arithmetic from the page values |
-| IBM ROVS slide claims | An IBM internal slide, not in the repository and not public. Paraphrased as in the source page. **Gap: cannot be checked** |
 | Why-the-lift reasoning and limits | Source page reasoning. Not isolated by a test |
 | Suite fixes (commits bac9dd0, ea16c47, 6be4d6c, 1b39803) | Referenced in the source page. Removed from the reader page because they are history. Behaviour is described instead; `lib/tune-helpers.sh` holds the code (not re-opened). Gap |
 | Reproduction commands and 25 to 30 minute duration | Source page. Commands not re-run in this pass. Gap |
