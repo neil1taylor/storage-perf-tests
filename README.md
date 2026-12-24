@@ -258,6 +258,15 @@ vi 00-config.sh
 └── README.md
 ```
 
+## Run the tests
+
+Two sets of tests check the tune-sweep feature (the queue-depth and tuning-configuration sweeps).
+
+- `tests/run-offline.sh` runs without a cluster. It checks the tuning-configuration parser, the dry runs of the sweeps and the tune-sweep report against the fixtures in `tests/fixtures/`. It exits non-zero if any check fails.
+- `tests/smoke/run-smoke.sh` needs `oc` signed in to a ROKS cluster with ODF installed. It runs the smoke tests in `tests/smoke/` against the cluster.
+
+No automated workflow runs either set.
+
 ## Output Reports
 
 After running the suite, reports are generated in the `reports/` directory:
