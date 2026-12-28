@@ -292,6 +292,49 @@ test_tune_sweep_report_html() {
 }
 
 # -----------------------------------------------------------------------------
+# Documentation site (GitHub Pages builds docs/). _config.yml "exclude" keeps
+# files out of the site. Set SITE_DIR to a built site to scan the output too.
+_site_excluded() {
+  local path="$1" entry
+  while IFS= read -r entry; do
+    [[ "${path}" == "${entry}" ]] && return 0
+    [[ "${entry}" == */ && "${path}" == "${entry}"* ]] && return 0
+  done < <(awk '/^exclude:/ {on=1; next} /^[^ #]/ {on=0} on && $1 == "-" {print $2}' docs/_config.yml)
+  return 1
+}
+
+test_site_held_page_not_published() {
+  echo "test_site_held_page_not_published:"
+  local f rel bad=0
+  while IFS= read -r f; do
+    rel="${f#docs/}"
+    _site_excluded "${rel}" && continue
+    if [[ "${rel}" == *vpcmigrationfactory* ]]; then
+      echo "        published: ${rel}"; bad=1
+    elif grep -qi "vpcmigrationfactory" "${f}"; then
+      echo "        names the held-back page: ${rel}"; bad=1
+    fi
+  done < <(git ls-files docs ':!docs/_config.yml')
+  if [[ -n "${SITE_DIR:-}" ]] && \
+     { find "${SITE_DIR}" -name '*vpcmigrationfactory*' | grep -q . || grep -rqi "vpcmigrationfactory" "${SITE_DIR}"; }; then
+    echo "        found in built site ${SITE_DIR}"; bad=1
+  fi
+  (( bad == 0 )) || { _fail "held-back page would be published"; return; }
+  _pass "held-back page is kept out of the site"
+}
+
+test_site_no_liquid_in_published_pages() {
+  echo "test_site_no_liquid_in_published_pages:"
+  local f bad=0
+  while IFS= read -r f; do
+    _site_excluded "${f#docs/}" && continue
+    if grep -qE '\{\{|\{%' "${f}"; then echo "        ${f}"; bad=1; fi
+  done < <(git ls-files 'docs/*.md')
+  (( bad == 0 )) || { _fail "Liquid syntax in published pages breaks the site build"; return; }
+  _pass "no published page contains Liquid syntax"
+}
+
+# -----------------------------------------------------------------------------
 test_compare_tuning_cli
 test_tune_configs_parse
 test_parse_tune_config_valid
@@ -305,6 +348,8 @@ test_qd_sweep_dry_run
 test_tune_sweep_dry_run
 test_tune_sweep_unknown_config
 test_tune_sweep_report_html
+test_site_held_page_not_published
+test_site_no_liquid_in_published_pages
 
 echo
 echo "===== ${PASS} passed, ${FAIL} failed ====="
