@@ -29,7 +29,7 @@ virtctl ssh fails or times out when the VM has not finished booting, the SSH key
    ```bash
    oc get vmi <vm-name> -n vm-perf-test
    ls -la ssh-keys/perf-test-key
-   virtctl ssh --namespace=vm-perf-test --identity-file=./ssh-keys/perf-test-key -v fedora@<vm-name>
+   virtctl ssh --namespace=vm-perf-test --identity-file=./ssh-keys/perf-test-key -v cloud-user@<vm-name>
    ```
 
 2. If cloud-init is still running, wait a minute and retry.

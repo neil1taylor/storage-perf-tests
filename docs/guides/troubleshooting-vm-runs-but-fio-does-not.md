@@ -28,7 +28,7 @@ The VM reaches the `Running` state, but the `perf-test.service` fio service neve
 1. Open an SSH session to the VM and check the service and the files:
 
    ```bash
-   virtctl ssh --namespace=vm-perf-test --identity-file=./ssh-keys/perf-test-key fedora@<vm-name>
+   virtctl ssh --namespace=vm-perf-test --identity-file=./ssh-keys/perf-test-key cloud-user@<vm-name>
 
    # Inside the VM:
    systemctl status perf-test.service

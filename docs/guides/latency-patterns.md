@@ -8,6 +8,8 @@ This guide explains the latency patterns observed across storage backends in the
 
 The patterns described here are based on random 4k I/O (the `random-rw` profile with 4k block size), which is the most latency-sensitive workload and the standard benchmark for storage comparison.
 
+**Check the figures before you use them.** Several figures on this page do not match the ranking reports in the repository. For example, those reports show `rep2` ahead of `rep3-virt` on random 4k IOPS, and average write latency under 10 ms for the replicated RBD pools. Take numbers from the [ranking report](../examples/ranking-report-example.html), not from this page.
+
 ## By the end of this guide you will
 
 - Know the four latency profiles seen in the ranking benchmarks.

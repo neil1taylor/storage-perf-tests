@@ -318,7 +318,7 @@ The CSV can be imported into Grafana using the CSV data source plugin for long-t
 
 ## Comparing with VMware vSAN HCIBench Results
 
-Both this test suite and VMware's [HCIBench](https://flings.vmware.com/hcibench) use the same approach — running fio inside VMs to measure the full I/O path from guest OS through the hypervisor to storage. This means results are directly comparable, provided the fio parameters match. See [Benchmark Methodology: HCIBench vs This Suite](../concepts/ceph-and-odf.md#benchmark-methodology-hcibench-vs-this-suite) for background on the two approaches.
+Both this test suite and VMware's [HCIBench](https://github.com/vmware-labs/hci-benchmark-appliance) use the same approach — running fio inside VMs to measure the full I/O path from guest OS through the hypervisor to storage. This means results are directly comparable, provided the fio parameters match. See [Benchmark Methodology: HCIBench vs This Suite](../concepts/ceph-and-odf.md#benchmark-methodology-hcibench-vs-this-suite) for background on the two approaches.
 
 ### HCIBench Settings to Match This Suite
 

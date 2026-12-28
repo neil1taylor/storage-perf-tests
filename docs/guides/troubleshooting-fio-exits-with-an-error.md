@@ -28,7 +28,7 @@ The service status of `perf-test.service` shows a non-zero exit code.
 1. Read the service log:
 
    ```bash
-   virtctl ssh ... fedora@<vm-name> -- journalctl -u perf-test.service
+   virtctl ssh ... cloud-user@<vm-name> -- journalctl -u perf-test.service
    ```
 
 2. For a full disk, make `FIO_TEST_FILE_SIZE × FIO_NUMJOBS` smaller than `PVC_SIZE`. For 4G × 4 = 16G, the PVC must be at least 20Gi to allow for overhead.

@@ -2,6 +2,8 @@
 
 Performance benchmarking for VMs on IBM Cloud ROKS with OpenShift Virtualization, testing ODF (Ceph) storage pools, IBM Cloud File CSI, IBM Cloud Block CSI, and IBM Cloud Pool CSI (FileSharePool).
 
+**Status (28 December 2026):** there are no versioned releases. The newest changes to how the scripts run tests are dated June 2026, and the measured results come from runs made up to then. The offline tests passed on 28 December 2026; no cluster run was made in that check.
+
 Tested on a 3-node bare metal ROKS cluster (3x `bx2d.metal.96x384` with 8x 3200 NVMe, Frankfurt). Cross-platform comparison also available against VMware VCF on Classic (4x Dual Intel Xeon Gold 6248, 384 GB RAM, vSAN ESA).
 
 ## In Plain English: What To Configure
@@ -111,9 +113,9 @@ Results from run `perf-20260227-203655` on a 3-node bare metal cluster (3x `bx2d
 
 Key findings:
 - **rep2 leads random IOPS** — 2-replica writes ack faster than 3-replica, giving 12% more random IOPS than rep3-virt
-- **rep3-enc negligible encryption overhead** — encrypted SC within 3% of unencrypted rep3 across all workloads
+- **rep3-enc costs little on random I/O** — the encrypted SC was within 3% of rep3 on random 4k, 12% lower on sequential 1M and 14% higher on mixed 70/30 (one 60 s run of each)
 - **cephfs-rep2 outperforms cephfs-rep3** — 32% more random IOPS and 12% more sequential throughput from 2-replica vs 3-replica data pool
-- **ODF block storage dominates throughput** — RBD pools deliver 5,400-8,300 MiB/s sequential, 14-130x faster than IBM Cloud File CSI
+- **ODF block storage dominates throughput** — RBD pools deliver 5,800-8,300 MiB/s sequential, 16-130x the IBM Cloud File CSI profiles
 - **Pool CSI near block-storage IOPS** — bench-pool delivers 53k random IOPS, comparable to RBD pools and 9x faster than ibmc-vpc-file-3000-iops
 - **IBM Cloud File CSI is IOPS-bound** — performance scales linearly with provisioned IOPS tier (500/1000/3000)
 
@@ -136,6 +138,7 @@ New to this stack? Start with the [suggested reading path](docs/index.md#suggest
 ## Prerequisites
 
 - IBM Cloud ROKS cluster (bare metal with NVMe, or VSI with IBM Cloud Block-backed ODF)
+- Bash 4.3 or later on your workstation (macOS ships 3.2, which cannot run the scripts)
 - OpenShift Virtualization (KubeVirt) installed and configured
 - ODF (OpenShift Data Foundation) installed with Ceph healthy
 - `oc` CLI authenticated to the cluster
@@ -152,6 +155,7 @@ New to this stack? Start with the [suggested reading path](docs/index.md#suggest
 | rep3-virt | Replicated (size=3) | ODF virtualization-optimized SC |
 | rep3-enc | Replicated (size=3) | ODF encrypted SC (Key Protect) |
 | rep2 | Replicated (size=2) | Reduced replication |
+| rep1 | Replicated (size=1) | No redundancy; measures the hardware ceiling, never for data you want to keep |
 | ec-2-1 | Erasure Coded (2+1) | Space-efficient, lower redundancy (needs 3 hosts) |
 | ec-3-1 | Erasure Coded (3+1) | vSAN RAID-5 equivalent, best capacity efficiency (needs 4 hosts) |
 | ec-2-2 | Erasure Coded (2+2) | Dual-parity EC (needs 4 hosts) |
@@ -203,7 +207,7 @@ vi 00-config.sh
 # 3b. Discover IBM Cloud Block StorageClasses (VSI clusters)
 ./03-setup-block-storage.sh
 
-# 4. Run the full test suite (this takes a long time!)
+# 4. Run the full test suite (days, not hours: see Estimated Runtime)
 ./04-run-tests.sh
 
 # Or run a quick smoke test first:
@@ -240,6 +244,11 @@ vi 00-config.sh
 ├── 05-collect-results.sh       # Aggregate fio JSON → CSV
 ├── 06-generate-report.sh       # Generate HTML/Markdown/XLSX reports
 ├── 07-cleanup.sh               # Tear down VMs, PVCs, pools
+├── 08-run-pod-test.sh          # Run fio in a pod (no VM) for a krbd baseline
+├── 09-preflight-check.sh       # Check cluster health before a test
+├── 09-run-tune-sweep.sh        # Queue-depth sweep across ODF tuning configurations
+├── 10-run-scale-test-tuned.sh  # VM-count ramp with one tuning configuration applied
+├── run-all.sh                  # Run setup, tests, collection and reports in one command
 ├── cloud-init/
 │   └── fio-runner.yaml         # Cloud-init template (installs fio, runs tests)
 ├── vm-templates/
@@ -248,13 +257,19 @@ vi 00-config.sh
 │   ├── sequential-rw.fio       # Sequential read/write (throughput)
 │   ├── random-rw.fio           # Random read/write (IOPS)
 │   ├── mixed-70-30.fio         # Mixed 70/30 read/write
+│   ├── mixed-70-30-rated.fio   # Mixed 70/30 with an IOPS cap (scale test)
 │   ├── db-oltp.fio             # Database OLTP simulation
 │   ├── app-server.fio          # Application server simulation
 │   └── data-pipeline.fio       # Data/AI pipeline simulation
 ├── lib/
 │   ├── vm-helpers.sh           # VM lifecycle, cloud-init rendering
 │   ├── wait-helpers.sh         # Polling and wait utilities
+│   ├── tune-helpers.sh         # Apply and restore ODF tuning configurations
 │   └── report-helpers.sh       # CSV/Markdown/HTML generation
+├── migration/                  # Move a VM from one StorageClass to another
+├── provision/                  # Create a ROKS cluster with ODF and OpenShift Virtualization
+├── tests/                      # Offline tests and cluster smoke tests
+├── docs/                       # Guides, concepts, architecture pages and example reports
 └── README.md
 ```
 
@@ -289,6 +304,6 @@ Edit `00-config.sh` to adjust:
 
 ## Estimated Runtime
 
-The full matrix generates approximately 3,888 test permutations (7 ODF pools + ~5 File CSI profiles × 3 VM sizes × 3 PVC sizes × 3 concurrency levels × 6 fio profiles × 3 block sizes). EC pools requiring more hosts than available are automatically skipped. VMs are created once per (pool × vm_size × pvc_size × concurrency) group and reused across fio profile and block size permutations via SSH job replacement, significantly reducing VM lifecycle overhead.
+With the default configuration on a single-zone cluster, the full matrix is 4,536 test permutations: 14 pools (11 ODF and 3 File CSI) × 3 VM sizes × 3 PVC sizes × 3 concurrency levels × 12 profile and block size combinations (three profiles at three block sizes, and three profiles with their own block sizes). ODF pools that need more hosts than the cluster has are skipped, which lowers the count. VMs are created once per (pool × vm_size × pvc_size × concurrency) group and reused across profiles and block sizes.
 
-Rough estimate: **24–48 hours** for the full matrix. Use `--quick` mode for initial validation (~2–4 hours).
+Run one pool after another, at the script's own estimate of about 190 seconds per test, the full matrix takes about **10 days** and one pool about **17 hours**. These figures are calculated, not measured. Narrow the run with `--pool`, `--filter` or `--exclude`, or run pools side by side with `--parallel`. Use `--quick` for a first check (about 2–4 hours) and `--dry-run` to see the count and estimate for your own settings.

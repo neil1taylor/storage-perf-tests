@@ -107,14 +107,14 @@ The `--quick` flag reduces the matrix for fast validation:
 | Block Sizes | 4k, 64k, 1M | 4k, 1M only |
 | fio Profiles | all 6 | random-rw, sequential-rw only |
 
-Quick mode with 12 pools:
+Quick mode with 14 pools:
 
 ```
 Variable-BS: 2 profiles × 2 block sizes = 4
 Fixed-BS:    0 profiles × 1              = 0
 Per combo:   4
 
-Total = 12 × 1 × 1 × 1 × 4 = 48 permutations
+Total = 14 × 1 × 1 × 1 × 4 = 56 permutations
 ```
 
 This reduces runtime from days to hours while still testing the key dimensions (pool comparison, IOPS vs throughput).
@@ -170,7 +170,7 @@ The `--filter` and `--exclude` flags allow fine-grained test selection using a 6
 ./04-run-tests.sh --filter "*:small:*:*:*:*" --exclude "*:*:*:*:db-oltp:*"
 ```
 
-Both flags can be specified multiple times. `--exclude` takes precedence over `--filter`. When `--filter` is specified, only matching tests run; when only `--exclude` is specified, all tests except matches run.
+Give each flag once: if you repeat one, only the last value is used. `--exclude` takes precedence over `--filter`. When `--filter` is specified, only matching tests run; when only `--exclude` is specified, all tests except matches run.
 
 Filtered tests still respect the group lifecycle — VMs are created only if at least one permutation in the group passes the filter. If all permutations in a group are filtered out, the group is skipped entirely.
 

@@ -31,8 +31,8 @@ VM storage performance benchmarking suite for IBM Cloud ROKS with OpenShift Virt
 ./01-setup-storage-pools.sh        # Create CephBlockPools, CephFilesystems + StorageClasses
 ./02-setup-file-storage.sh         # Discover IBM Cloud File CSI StorageClasses
 ./03-setup-block-storage.sh        # Discover IBM Cloud Block CSI StorageClasses (VSI clusters)
-./04-run-tests.sh                  # Run full test matrix (12-24 hours)
-./04-run-tests.sh --quick          # Smoke test (~1-2 hours)
+./04-run-tests.sh                  # Run full test matrix (about 10 days, sequential)
+./04-run-tests.sh --quick          # Smoke test (~2-4 hours)
 ./04-run-tests.sh --overview       # All-pool comparison (~2 hours)
 ./04-run-tests.sh --rank           # Rank all pools (3 tests/pool, ~1-1.5h)
 ./04-run-tests.sh --scale-test --pool rep3           # Auto-ramp: find VM ceiling at 500 IOPS/VM, p99 < 5ms
