@@ -273,19 +273,18 @@ spec:
   domain:
     ioThreadsPolicy: auto
     devices:
+      blockMultiQueue: true
       disks:
         - name: data
-          dedicatedIOThread: true
           disk:
             bus: virtio
-            blockMultiQueue: true
 ```
 
 If you create VMs through this suite, this is already the default since `fa061be`. Verify with:
 
 ```bash
 oc get vm <name> -o jsonpath='{.spec.template.spec.domain.ioThreadsPolicy}'
-oc get vm <name> -o jsonpath='{.spec.template.spec.domain.devices.disks[?(@.name=="data")].dedicatedIOThread}'
+oc get vm <name> -o jsonpath='{.spec.template.spec.domain.devices.blockMultiQueue}'
 ```
 
 Measured at 32 VMs × QD=32, mixed-70-30, uncapped on three different bases:
@@ -368,7 +367,7 @@ Lookup tables for every knob the staircase touches, plus the things to avoid. Us
 | 2 | If creating custom RBD pools | n/a | Match: `imageFeatures: layering,deep-flatten,exclusive-lock,object-map,fast-diff`, `mapOptions: krbd:rxbounce`, `targetSizeRatio: 0.1`, `deviceClass: ssd` | Without `exclusive-lock` write caching is disabled (multi-× write penalty); without `rxbounce` guest OS sees CRC errors | StorageClass parameters are immutable — get them right at creation |
 | 3 | `StorageCluster.spec.resourceProfile` | `balanced` (2 vCPU / 5 GiB per OSD) | **`performance`** (4 vCPU / 8 GiB per OSD) when the cluster has the headroom | rep3-virt 5 ms write-p99 ceiling: 32 → 48 VMs (+50%) | OSD CPU/memory commitment doubles |
 | 4 | Pool replication | n/a | **rep3 for prod**, rep2 if your workload tolerates reduced fault domain, **rep1 is benchmarking only** | rep3→rep2: +25% density at balanced. rep2→rep1: +60% more (no redundancy) | Lower replication = fewer surviving copies on node failure |
-| 5 | KubeVirt VM template | (suite already sets it) | `ioThreadsPolicy: auto`, `dedicatedIOThread: true`, `blockMultiQueue: true` on the VM disk | Write p99 −25%, read p99 −53%, IOPS +2% on rep3-virt big-osd | None observed — clean win, merged as default |
+| 5 | KubeVirt VM template | (suite already sets it) | `ioThreadsPolicy: auto` and `devices.blockMultiQueue: true` | Write p99 −25%, read p99 −53%, IOPS +2% on rep3-virt big-osd | None observed — clean win, merged as default |
 | 6 | `failureDomain` | Set by ocs-operator from cluster topology (usually `rack` on ROKS) | **Don't override per-pool.** Match the cluster-level value | Mismatched pool-level domains cause CRUSH PG distribution skew | Custom EC pools may not fit if cluster has too few failure domains |
 | 7 | `osd_memory_target` | Reef default 4 GiB regardless of resource limits | Raise to 20 G via `cephConfig.osd.osd_memory_target` whenever workload hits c≥32, even without raising the OSD pod resource limit | The cgroup-ratio auto-scaling is **not active** on ROKS — request alone does not increase the BlueStore cache. Standalone (Step 2b) halves write p99 at saturation; paired with `big-osd` (Step 3) it also keeps tail latency low under +CPU. Note: Rook may silently skip propagating this key — the wrappers push it via `ceph config set` directly as a workaround | Without this, the BlueStore cache stays at 4 GiB regardless of pod resources or working-set size |
 
@@ -468,12 +467,11 @@ spec:
   domain:
     ioThreadsPolicy: auto
     devices:
+      blockMultiQueue: true
       disks:
         - name: data
-          dedicatedIOThread: true
           disk:
             bus: virtio
-            blockMultiQueue: true
 ```
 
 This decouples the data-disk virtio submission ring from the rest of the VM's emulator thread and lets multi-vCPU guests issue I/O in parallel queues.
@@ -649,7 +647,7 @@ Already in `vm-templates/vm-template.yaml` since `fa061be`. To verify on your ow
 
 ```bash
 oc get vm <name> -o jsonpath='{.spec.template.spec.domain.ioThreadsPolicy}'   # → auto
-oc get vm <name> -o jsonpath='{.spec.template.spec.domain.devices.disks[?(@.name=="data")].dedicatedIOThread}'  # → true
+oc get vm <name> -o jsonpath='{.spec.template.spec.domain.devices.blockMultiQueue}'  # → true
 ```
 
 ---

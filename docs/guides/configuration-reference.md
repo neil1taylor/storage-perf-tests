@@ -39,16 +39,18 @@ export ODF_NAMESPACE="${ODF_NAMESPACE:-openshift-storage}"
 ## VM Guest Image
 
 ```bash
-export DATASOURCE_NAME="${DATASOURCE_NAME:-fedora}"
+export DATASOURCE_NAME="${DATASOURCE_NAME:-centos-stream9}"
 export DATASOURCE_NAMESPACE="${DATASOURCE_NAMESPACE:-openshift-virtualization-os-images}"
-export VM_IMAGE_NAME="fedora-cloud"
+export VM_IMAGE_NAME="centos-cloud"
+export VM_SSH_USER="${VM_SSH_USER:-cloud-user}"
 ```
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DATASOURCE_NAME` | `fedora` | Name of the OpenShift Virtualization DataSource to clone for each VM's root disk. Must exist in `DATASOURCE_NAMESPACE`. |
+| `DATASOURCE_NAME` | `centos-stream9` | Name of the OpenShift Virtualization DataSource to clone for each VM's root disk. Must exist in `DATASOURCE_NAMESPACE`. |
 | `DATASOURCE_NAMESPACE` | `openshift-virtualization-os-images` | Namespace containing the DataSource. OpenShift Virtualization pre-caches boot images here via DataImportCrons. |
-| `VM_IMAGE_NAME` | `fedora-cloud` | Human-readable name for report metadata. Not used in resource creation. |
+| `VM_IMAGE_NAME` | `centos-cloud` | Human-readable name for report metadata. Not used in resource creation. |
+| `VM_SSH_USER` | `cloud-user` | User that cloud-init creates in each VM and that the suite signs in as. |
 
 ## VM Sizes
 
@@ -105,6 +107,7 @@ declare -a ODF_POOLS=(
   "rep3-enc:replicated:3"
   "cephfs-rep3:cephfs:3"
   "rep2:replicated:2"
+  "rep1:replicated:1"
   "cephfs-rep2:cephfs:2"
   "ec-2-1:erasurecoded:2:1"
   "ec-3-1:erasurecoded:3:1"
@@ -125,6 +128,7 @@ Each entry is formatted as `name:type:params`:
 | rep3-enc | Replicated | size=3 | 3.0x | 2 failures | 3 |
 | cephfs-rep3 | CephFS | data replica=3 | 3.0x | 2 failures | 3 |
 | rep2 | Replicated | size=2 | 2.0x | 1 failure | 2 |
+| rep1 | Replicated | size=1 | 1.0x | none | 1 |
 | cephfs-rep2 | CephFS | data replica=2 | 2.0x | 1 failure | 2 |
 | ec-2-1 | Erasure Coded | k=2, m=1 | 1.5x | 1 failure | 3 |
 | ec-3-1 | Erasure Coded | k=3, m=1 | 1.33x | 1 failure | 4 |
@@ -185,21 +189,21 @@ declare -a FILE_CSI_PROFILES=(
   "ibmc-vpc-file-500-iops"
   "ibmc-vpc-file-1000-iops"
   "ibmc-vpc-file-3000-iops"
-  "ibmc-vpc-file-eit"
+  # "ibmc-vpc-file-eit"  # EIT not supported on RHCOS (ROKS worker nodes)
   "ibmc-vpc-file-min-iops"
 )
 export FILE_CSI_DISCOVERY="auto"
 ```
 
 ```bash
-export FILE_CSI_DEDUP="${FILE_CSI_DEDUP:-true}"
+export FILE_CSI_DEDUP="${FILE_CSI_DEDUP:-true}"   # "false" by default on multi-zone clusters
 ```
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `FILE_CSI_PROFILES` | 5 common profiles | Fallback list of IBM Cloud VPC File StorageClasses. Used if auto-discovery fails. |
+| `FILE_CSI_PROFILES` | 4 common profiles | Fallback list of IBM Cloud VPC File StorageClasses. Used if auto-discovery fails. |
 | `FILE_CSI_DISCOVERY` | `auto` | Set to `auto` to discover all `vpc-file` StorageClasses at runtime. Set to `manual` to use only the fallback list. |
-| `FILE_CSI_DEDUP` | `true` | When auto-discovering, skip `-metro-`, `-retain-`, `-regional*`, `-eit*`, and `-min-iops*` StorageClass variants. Set to `false` for multi-zone clusters with `rfs` allowlisting. |
+| `FILE_CSI_DEDUP` | `true` on single-zone clusters, `false` on multi-zone clusters | When auto-discovering, skip `-metro-`, `-retain-`, `-regional*`, `-eit*`, and `-min-iops*` StorageClass variants. Set to `false` for multi-zone clusters with `rfs` allowlisting. |
 
 The `02-setup-file-storage.sh` script handles discovery and writes the result to `results/file-storage-classes.txt`.
 
@@ -363,22 +367,28 @@ Names of fio job files in `fio-profiles/`. See [fio Profiles Reference](../archi
 ## Timeouts / Polling
 
 ```bash
-export VM_READY_TIMEOUT=600
+export VM_READY_TIMEOUT="${VM_READY_TIMEOUT:-900}"
 export VM_SSH_TIMEOUT=300
 export FIO_COMPLETION_TIMEOUT=1800
 export POLL_INTERVAL=10
 export DV_STALL_THRESHOLD="${DV_STALL_THRESHOLD:-5}"
 export DV_STALL_ACTION="${DV_STALL_ACTION:-warn}"
+export PG_CONVERGENCE_TIMEOUT="${PG_CONVERGENCE_TIMEOUT:-300}"
+export PG_CONVERGENCE_INTERVAL="${PG_CONVERGENCE_INTERVAL:-30}"
+export MDS_READY_TIMEOUT="${MDS_READY_TIMEOUT:-300}"
 ```
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `VM_READY_TIMEOUT` | 600s (10 min) | Maximum wait for a VM to reach Running state. Includes image clone and boot time. |
+| `VM_READY_TIMEOUT` | 900s (15 min) | Maximum wait for a VM to reach Running state. Includes image clone and boot time. |
 | `VM_SSH_TIMEOUT` | 300s (5 min) | Maximum wait for SSH to become available inside the VM. |
 | `FIO_COMPLETION_TIMEOUT` | 1800s (30 min) | Maximum wait for a single fio run to complete. Must cover all sequential stonewall'd jobs in multi-job profiles. |
 | `POLL_INTERVAL` | 10s | Seconds between status checks during polling loops. |
 | `DV_STALL_THRESHOLD` | 5 polls | Number of consecutive polls with no DataVolume progress change before triggering a stall action. At the default `POLL_INTERVAL=10`, this fires after 50s of no progress. |
 | `DV_STALL_ACTION` | `warn` | What to do when a DV clone stall is detected. `warn` = log a warning and keep waiting (warns again after the next threshold). `fail` = log error, dump diagnostics, and abort immediately. |
+| `PG_CONVERGENCE_TIMEOUT` | 300s | Maximum wait for the Ceph placement group autoscaler to settle. |
+| `PG_CONVERGENCE_INTERVAL` | 30s | Seconds between placement group checks. |
+| `MDS_READY_TIMEOUT` | 300s | Maximum wait for the metadata server of a new CephFilesystem. |
 
 Tuning guidance:
 - If VMs take a long time to boot (large image, slow storage), increase `VM_READY_TIMEOUT`
@@ -392,8 +402,8 @@ Tuning guidance:
 ```bash
 export RESULTS_DIR="${RESULTS_DIR:-./results}"
 export REPORTS_DIR="${REPORTS_DIR:-./reports}"
-export TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
-export RUN_ID="perf-${TIMESTAMP}"
+export TIMESTAMP="${TIMESTAMP:-$(date +%Y%m%d-%H%M%S)}"
+export RUN_ID="${RUN_ID:-perf-${TIMESTAMP}}"
 ```
 
 | Variable | Default | Description |
@@ -411,14 +421,39 @@ export SSH_KEY_PATH="${SSH_KEY_PATH:-./ssh-keys/perf-test-key}"
 
 Path to the ed25519 SSH private key used for VM access. If the key doesn't exist, `ensure_ssh_key()` generates one automatically. The public key (`.pub`) is injected into VMs via cloud-init.
 
-## Bare Metal Worker Info
+## Cluster Detection
 
-```bash
-export BM_FLAVOR="${BM_FLAVOR:-bx3d}"
-export BM_DESCRIPTION="IBM Cloud ROKS bare metal with NVMe"
-```
+`00-config.sh` reads the worker nodes and sets these values for the scripts and reports. Each can be set in the environment to override what is detected.
 
-Metadata included in reports for context. These don't affect test behavior.
+| Variable | Description |
+|----------|-------------|
+| `CLUSTER_TYPE` | `bm` for bare metal workers, `vsi` otherwise. |
+| `WORKER_FLAVOR`, `WORKER_COUNT` | Worker machine type and number of workers. |
+| `CLUSTER_ZONE_COUNT`, `CLUSTER_ZONES`, `CLUSTER_REGION` | Zone topology from the node labels. |
+| `CLUSTER_DESCRIPTION` | One-line description of the cluster, used in reports. |
+
+Set `OC_SKIP_CLUSTER_CHECK=true` to load the configuration without a cluster, for example for `--dry-run` and the offline tests.
+
+## Scale Test and Tune Sweep
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `FIO_RATE_IOPS` | `0` | IOPS cap per fio job; `0` means no cap. |
+| `SCALE_VM_BATCH_SIZE` | `20` | VMs created in each batch. |
+| `SCALE_RATE_IOPS` | `500` | IOPS cap per VM for `--scale-test`. |
+| `SCALE_LATENCY_SLA_MS` | `5` | p99 latency limit in ms; the ramp stops when it is passed. |
+| `SCALE_MAX_VMS` | `256` | Largest number of VMs the ramp creates. |
+| `SCALE_SYNC_BARRIER_SECS` | `180` | Time allowed for VMs to boot and prefill before they all start measuring. |
+| `TUNE_DEFAULT_CONFIGS` | `default,cstate-off,big-osd,big-osd+cstate-off` | Configurations that `09-run-tune-sweep.sh` runs. |
+| `TUNE_QD_LIST` | `1,2,4,8,16,32,64` | Queue depths to sweep. |
+| `TUNE_FIXED_VMS` | `200` | Number of VMs held during a queue-depth sweep. |
+| `TUNE_RATE_IOPS` | `500` | IOPS cap per VM during a sweep. |
+| `TUNE_LATENCY_SLA_MS` | `5` | p99 latency limit in ms during a sweep. |
+| `TUNE_MC_NAME` | `99-perf-test-cstate-off` | Name of the MachineConfig that turns CPU idle states off. |
+| `TUNE_MCP_TIMEOUT` | `1800` | Seconds to wait for the worker MachineConfigPool rollout. |
+| `TUNE_OSD_TIMEOUT` | `1200` | Seconds to wait for the OSDs to restart. |
+
+The named configurations themselves are in the `TUNE_CONFIGS` array in `00-config.sh`.
 
 ## Logging
 

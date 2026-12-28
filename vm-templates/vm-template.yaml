@@ -57,7 +57,7 @@ spec:
           pod: {}
       terminationGracePeriodSeconds: 30
       volumes:
-        # Root disk — Fedora cloud image from DataVolume
+        # Root disk — cloned from the DataSource named in 00-config.sh
         - name: rootdisk
           dataVolume:
             name: __VM_NAME__-rootdisk

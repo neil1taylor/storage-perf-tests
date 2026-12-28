@@ -90,7 +90,7 @@ Practical how-to documentation for running and customizing the test suite.
 
 ## Findings and comparisons
 
-Results from this suite and from other teams. The last row was not reproduced by this suite.
+Results, comparisons and a driver installation guide.
 
 | Document | What You'll Learn |
 |----------|-------------------|

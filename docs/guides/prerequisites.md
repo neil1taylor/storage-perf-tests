@@ -153,6 +153,18 @@ See [OpenShift Virtualization](../concepts/openshift-virtualization.md) for Kube
 
 Install these tools on your local machine.
 
+### Bash 4.4 or later
+
+The scripts use features that need Bash 4.4 or later. macOS ships Bash 3.2, which stops with a syntax error.
+
+```bash
+# macOS with Homebrew
+brew install bash
+
+# Verify (run this in the shell that will start the scripts)
+bash --version
+```
+
 ### oc (OpenShift CLI)
 
 The OpenShift command-line tool. Download from the OpenShift web console (click the **?** icon > **Command line tools**) or:

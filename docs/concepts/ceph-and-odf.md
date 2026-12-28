@@ -171,7 +171,7 @@ The key takeaway for migration planning: vSAN customers moving from RAID-1 to OD
 
 ### Benchmark Methodology: HCIBench vs This Suite
 
-VMware's [HCIBench](https://flings.vmware.com/hcibench) and this test suite use the same fundamental approach — running fio inside VMs to measure the full I/O path as experienced by workloads. Neither tests raw storage in isolation.
+VMware's [HCIBench](https://github.com/vmware-labs/hci-benchmark-appliance) and this test suite use the same fundamental approach — running fio inside VMs to measure the full I/O path as experienced by workloads. Neither tests raw storage in isolation.
 
 | Aspect | HCIBench (vSAN) | This Suite (ODF) |
 |--------|-----------------|------------------|
@@ -338,5 +338,5 @@ oc exec -n openshift-storage $(oc get pods -n openshift-storage -l app=rook-ceph
 - [VCDX200: vSAN ESA performance testing](http://vcdx200.uw.cz/2024/12/vmware-vsan-esa-storage-performance.html)
 - [Lenovo Press: scalable vSAN architectures](https://lenovopress.lenovo.com/lp1872-scalable-vmware-vsan-storage-architectures-on-lenovo-thinkagile-vx)
 - [StorageReview: vSAN HCIBench performance](https://www.storagereview.com/vmware_virtual_san_review_hcibench_synthetic_performance)
-- [VMware HCIBench](https://flings.vmware.com/hcibench)
+- [VMware HCIBench](https://github.com/vmware-labs/hci-benchmark-appliance)
 - Test suite files: `00-config.sh` (`ODF_POOLS`), `01-setup-storage-pools.sh`

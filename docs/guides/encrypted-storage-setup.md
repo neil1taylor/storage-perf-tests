@@ -733,5 +733,5 @@ For most use cases, the first approach (non-encrypted root, encrypted data) is s
 
 - [ODF Encryption Documentation (Red Hat)](https://docs.redhat.com/en/documentation/red_hat_openshift_data_foundation/4.18/html/managing_and_allocating_storage_resources/configuring-storage-encryption_rhodf)
 - [IBM Key Protect Documentation](https://cloud.ibm.com/docs/key-protect)
-- [Ceph CSI Encryption (upstream)](https://github.com/ceph/ceph-csi/blob/devel/docs/deploy-rbd.md#encryption-for-rbd-volumes)
+- [Ceph CSI Encryption (upstream)](https://github.com/ceph/ceph-csi/blob/devel/docs/rbd/deploy.md#encryption-for-rbd-volumes)
 - [LUKS2 Specification](https://gitlab.com/cryptsetup/LUKS2-docs)

@@ -246,7 +246,7 @@ All VMs use the same ODF-backed boot disk (DataVolume clone), so the actual VM b
 | File CSI (500-IOPS) | 46s | ~12s | ~34s (IBM Cloud API) |
 | File CSI (1000-IOPS) | 57s | ~12s | ~45s (IBM Cloud API) |
 
-This is a one-time cost per VM group — VMs are reused across all fio profile and block size permutations within a group, so the provisioning latency is amortized over 18 tests.
+This is a one-time cost per VM group — VMs are reused across all fio profile and block size permutations within a group, so the provisioning latency is amortized over 12 tests.
 
 ### Slower fio runtime: IOPS-capped NFS shares
 
@@ -269,7 +269,7 @@ This generates a comparison HTML dashboard in `reports/` that shows:
 - **Percentage delta** — Color-coded change for each metric (green = improvement, red = regression)
 - **Direction-aware coloring** — Higher IOPS/bandwidth is green; higher latency is red
 
-The comparison joins results on the 6-field test key (`pool:vm_size:pvc_size:concurrency:profile:block_size`). Tests present in only one run are shown but not compared.
+The comparison joins results on the 6-field test key (`pool:vm_size:pvc_size:concurrency:profile:block_size`). Tests present in only one run are counted but not compared.
 
 This is useful for:
 - **A/B testing** — Measuring the impact of StorageClass parameter changes (e.g., imageFeatures)
@@ -300,10 +300,10 @@ For an example, download [ranking-report-example.html](../examples/ranking-repor
 
 ### Custom CSV Analysis
 
-```bash
+```python
 # Load CSV in Python
 import pandas as pd
-df = pd.read_csv("reports/perf-*-results.csv")
+df = pd.read_csv("reports/results-<RUN_ID>.csv")
 
 # Filter to random 4k results
 rand4k = df[(df.fio_profile == "random-rw") & (df.block_size == "4k")]
@@ -318,7 +318,7 @@ The CSV can be imported into Grafana using the CSV data source plugin for long-t
 
 ## Comparing with VMware vSAN HCIBench Results
 
-Both this test suite and VMware's [HCIBench](https://flings.vmware.com/hcibench) use the same approach — running fio inside VMs to measure the full I/O path from guest OS through the hypervisor to storage. This means results are directly comparable, provided the fio parameters match. See [Benchmark Methodology: HCIBench vs This Suite](../concepts/ceph-and-odf.md#benchmark-methodology-hcibench-vs-this-suite) for background on the two approaches.
+Both this test suite and VMware's [HCIBench](https://github.com/vmware-labs/hci-benchmark-appliance) use the same approach — running fio inside VMs to measure the full I/O path from guest OS through the hypervisor to storage. This means results are directly comparable, provided the fio parameters match. See [Benchmark Methodology: HCIBench vs This Suite](../concepts/ceph-and-odf.md#benchmark-methodology-hcibench-vs-this-suite) for background on the two approaches.
 
 ### HCIBench Settings to Match This Suite
 

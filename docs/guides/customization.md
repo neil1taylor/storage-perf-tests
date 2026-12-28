@@ -239,9 +239,9 @@ oc get datasource -n openshift-virtualization-os-images
 Requirements:
 - The DataSource must exist in the specified namespace with a ready PVC
 - The image must support cloud-init (most cloud images do)
-- The image must support the `fedora` user or you need to update the cloud-init template
+- Cloud-init creates the user named in `VM_SSH_USER` (default `cloud-user`), and the suite signs in as that user
 
-If the image uses a different default user (e.g., `centos`), update the `virtctl ssh` commands in `lib/vm-helpers.sh` to use the correct username.
+To use a different user name, set `VM_SSH_USER` before the run.
 
 ## Adjusting fio Parameters
 
@@ -297,7 +297,7 @@ Higher concurrency levels test more extreme contention but require more cluster 
 If VMs take a long time to boot or fio runs are long:
 
 ```bash
-export VM_READY_TIMEOUT=900         # 15 minutes for slow image clones
+export VM_READY_TIMEOUT=1800        # 30 minutes for slow image clones (default 900)
 export FIO_COMPLETION_TIMEOUT=2400  # 40 minutes for long fio runs
 ```
 

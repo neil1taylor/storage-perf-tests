@@ -126,7 +126,7 @@ This is the main step. Choose one of three modes:
 
 Runs every combination of pools, VM sizes, PVC sizes, concurrency levels, fio profiles, and block sizes. See [Test Matrix Explained](../architecture/test-matrix-explained.md) for details on what this covers.
 
-**Duration:** 12-24 hours (depends on the number of pools and cluster performance)
+**Duration:** at least 16 days for the default 4,536 tests run one pool after another (calculated from the fio job files, not measured; the `--dry-run` estimate is lower). Use `--pool`, `--filter`, `--exclude` or `--parallel` to shorten it, and `--dry-run` to see the estimate for your settings.
 
 ### Quick Smoke Test
 
@@ -136,7 +136,7 @@ Runs every combination of pools, VM sizes, PVC sizes, concurrency levels, fio pr
 
 Runs a reduced matrix: small VM only, 150Gi PVC only, concurrency 1 only, 2 profiles (random-rw, sequential-rw), 2 block sizes (4k, 1M).
 
-**Duration:** 2-4 hours
+**Duration:** at least 17 minutes per pool, so 3 to 4 hours or more for all pools
 
 **When to use:** First run on a new cluster to validate everything works before committing to the full matrix.
 
@@ -151,7 +151,7 @@ Runs the full matrix but only for one storage pool. Useful for:
 - Re-running a pool that had issues
 - Testing a newly added pool
 
-**Duration:** ~3-5 hours per pool
+**Duration:** at least 27 hours per pool (324 tests; calculated from the fio job files, not measured)
 
 ### StorageClass Ranking
 
@@ -227,7 +227,7 @@ Use this to verify your flags before committing to a long run.
 ./04-run-tests.sh --exclude "ibmc-vpc-file*:*:*:*:*:*"
 ```
 
-The `--filter` and `--exclude` flags use a 6-field colon-separated pattern: `pool:vm_size:pvc_size:concurrency:profile:block_size`. Use `*` as a wildcard for any field. Both flags can be specified multiple times. `--exclude` takes precedence over `--filter`.
+The `--filter` and `--exclude` flags use a 6-field colon-separated pattern: `pool:vm_size:pvc_size:concurrency:profile:block_size`. Use `*` as a wildcard for any field. Give each flag once: if you repeat one, only the last value is used. `--exclude` takes precedence over `--filter`.
 
 ### Resuming an Interrupted Run
 
@@ -383,7 +383,7 @@ Shows what would be deleted without actually deleting anything. Always run this 
 ```bash
 ./01-setup-storage-pools.sh          # Skip if pools already exist
 ./02-setup-file-storage.sh
-./04-run-tests.sh                    # Full matrix (12-24 hours)
+./04-run-tests.sh                    # Full matrix (at least 16 days, one pool after another)
 ./05-collect-results.sh
 ./06-generate-report.sh
 # Analyze reports
@@ -393,7 +393,7 @@ Shows what would be deleted without actually deleting anything. Always run this 
 ### Resume After Interruption
 
 ```bash
-./04-run-tests.sh                    # Interrupted after 6 hours (Ctrl+C)
+./04-run-tests.sh                    # Interrupted part-way (Ctrl+C)
 # ...later...
 ./04-run-tests.sh --resume <RUN_ID>  # Picks up where it left off
 ./05-collect-results.sh
@@ -434,7 +434,8 @@ Shows what would be deleted without actually deleting anything. Always run this 
 
 ```bash
 # Re-test only random-rw 4k on rep3 and rep2
-./04-run-tests.sh --filter "rep3:*:*:*:random-rw:4k" --filter "rep2:*:*:*:random-rw:4k"
+./04-run-tests.sh --filter "rep3:*:*:*:random-rw:4k"
+./04-run-tests.sh --filter "rep2:*:*:*:random-rw:4k"
 ./05-collect-results.sh
 ./06-generate-report.sh
 ```

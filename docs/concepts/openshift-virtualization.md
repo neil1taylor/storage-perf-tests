@@ -75,7 +75,7 @@ Each test VM has three disks:
 
 ### 1. Root Disk (via DataVolume)
 
-The operating system disk. Uses a Fedora Cloud 40 qcow2 image cloned from a built-in DataSource.
+The operating system disk. Cloned from a built-in DataSource; the default is `centos-stream9`.
 
 ```yaml
 volumes:
@@ -170,10 +170,10 @@ volumes:
 In this project, cloud-init performs several tasks:
 
 ### 1. User Setup
-Creates the `fedora` user with sudo access and injects the test suite's SSH public key:
+Creates the `cloud-user` user (set by `VM_SSH_USER`) with sudo access and injects the test suite's SSH public key:
 ```yaml
 users:
-  - name: fedora
+  - name: cloud-user
     sudo: ALL=(ALL) NOPASSWD:ALL
     ssh_authorized_keys:
       - ssh-ed25519 AAAA...
@@ -213,7 +213,7 @@ write_files:
     content: |
       [Unit]
       Description=VM Storage Performance Test
-      After=multi-user.target cloud-final.service
+      After=multi-user.target
       [Service]
       Type=oneshot
       ExecStart=/opt/perf-test/run-benchmark.sh
@@ -251,7 +251,7 @@ More vCPUs can drive more parallel I/O (via fio's `numjobs`), and more memory pr
 # SSH into a running VM
 virtctl ssh --namespace=vm-perf-test \
   --identity-file=./ssh-keys/perf-test-key \
-  fedora@<vm-name>
+  cloud-user@<vm-name>
 ```
 
 The test suite uses `virtctl ssh` to:
