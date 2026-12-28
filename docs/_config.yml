@@ -1,3 +1,15 @@
 theme: jekyll-theme-cayman
 title: VM Storage Performance Test Suite
 description: Documentation for VM storage benchmarking on IBM Cloud ROKS with OpenShift Virtualization
+
+exclude:
+  # Old planning notes. Their code samples contain "{{", which stops the site build.
+  - plans/archive/
+  - superpowers/
+  # README for the public copy of the repository; its links only work there.
+  - public-readme.md
+  # Another team's ODF findings: held back until that team confirms publication.
+  - examples/vpcmigrationfactory-odf-findings-2026-10-17.md
+  - examples/evidence/vpcmigrationfactory-odf-findings.md
+  - examples/images/vpcmigrationfactory-odf-findings.drawio.svg
+  - examples/diagrams/vpcmigrationfactory-odf-findings.json
