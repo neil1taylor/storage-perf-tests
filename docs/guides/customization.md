@@ -297,7 +297,7 @@ Higher concurrency levels test more extreme contention but require more cluster 
 If VMs take a long time to boot or fio runs are long:
 
 ```bash
-export VM_READY_TIMEOUT=900         # 15 minutes for slow image clones
+export VM_READY_TIMEOUT=1800        # 30 minutes for slow image clones (default 900)
 export FIO_COMPLETION_TIMEOUT=2400  # 40 minutes for long fio runs
 ```
 

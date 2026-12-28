@@ -153,9 +153,9 @@ See [OpenShift Virtualization](../concepts/openshift-virtualization.md) for Kube
 
 Install these tools on your local machine.
 
-### Bash 4.3 or later
+### Bash 4.4 or later
 
-The scripts use features that need Bash 4.3 or later. macOS ships Bash 3.2, which stops with a syntax error.
+The scripts use features that need Bash 4.4 or later. macOS ships Bash 3.2, which stops with a syntax error.
 
 ```bash
 # macOS with Homebrew

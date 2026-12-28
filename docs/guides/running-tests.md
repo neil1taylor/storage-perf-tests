@@ -126,7 +126,7 @@ This is the main step. Choose one of three modes:
 
 Runs every combination of pools, VM sizes, PVC sizes, concurrency levels, fio profiles, and block sizes. See [Test Matrix Explained](../architecture/test-matrix-explained.md) for details on what this covers.
 
-**Duration:** about 10 days for the default 4,536 tests run one pool after another, at the script's estimate of 190 seconds per test (calculated, not measured). Use `--pool`, `--filter`, `--exclude` or `--parallel` to shorten it, and `--dry-run` to see the estimate for your settings.
+**Duration:** at least 16 days for the default 4,536 tests run one pool after another (calculated from the fio job files, not measured; the `--dry-run` estimate is lower). Use `--pool`, `--filter`, `--exclude` or `--parallel` to shorten it, and `--dry-run` to see the estimate for your settings.
 
 ### Quick Smoke Test
 
@@ -136,7 +136,7 @@ Runs every combination of pools, VM sizes, PVC sizes, concurrency levels, fio pr
 
 Runs a reduced matrix: small VM only, 150Gi PVC only, concurrency 1 only, 2 profiles (random-rw, sequential-rw), 2 block sizes (4k, 1M).
 
-**Duration:** 2-4 hours
+**Duration:** at least 17 minutes per pool, so 3 to 4 hours or more for all pools
 
 **When to use:** First run on a new cluster to validate everything works before committing to the full matrix.
 
@@ -151,7 +151,7 @@ Runs the full matrix but only for one storage pool. Useful for:
 - Re-running a pool that had issues
 - Testing a newly added pool
 
-**Duration:** about 17 hours per pool (324 tests at the script's estimate of 190 seconds each; calculated, not measured)
+**Duration:** at least 27 hours per pool (324 tests; calculated from the fio job files, not measured)
 
 ### StorageClass Ranking
 
@@ -383,7 +383,7 @@ Shows what would be deleted without actually deleting anything. Always run this 
 ```bash
 ./01-setup-storage-pools.sh          # Skip if pools already exist
 ./02-setup-file-storage.sh
-./04-run-tests.sh                    # Full matrix (about 10 days, one pool after another)
+./04-run-tests.sh                    # Full matrix (at least 16 days, one pool after another)
 ./05-collect-results.sh
 ./06-generate-report.sh
 # Analyze reports

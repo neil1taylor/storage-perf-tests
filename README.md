@@ -33,7 +33,7 @@ After the storage workers restart (about 5-10 minutes), each one has **4 CPUs an
 
 - Total work done roughly doubles. At full load: about **300,000 operations per second** instead of **158,000**.
 - The cluster can keep up smoothly with **2-4× more active VMs** before slowing down.
-- Slowest 1% of operations stay below 50 ms up to **16-32 active VMs**, instead of jumping to **hundreds of ms** at just 4 VMs.
+- Slowest 1% of operations stay below 50 ms up to **16 active VMs** (about 200 ms at 32). On the default setting they are already at 45 ms with 4 VMs.
 
 **What it costs:** 48 more CPUs reserved cluster-wide for the storage layer. The reference cluster has 288 CPUs total, so there is plenty left for actual VMs. Check `oc adm top nodes` first on smaller hosts.
 
@@ -64,7 +64,7 @@ oc -n openshift-storage exec deploy/rook-ceph-tools -- \
 - At 64 active VMs: slowest 1% drops from about **800 ms to 400 ms** (2× better).
 - Below ~16 active VMs there is no measurable improvement — the default 4 GB cache is enough.
 
-**What it costs:** about 16 GB of memory per storage worker — memory you probably had spare.
+**What it costs:** about 16 GB of memory per storage worker, and some total throughput at high load: 11% fewer operations per second at 32 VMs and 23% fewer at 64.
 
 **This is a complement to Step 1, not a replacement.** Step 1 buys throughput; Step 2 buys consistency at high load.
 
@@ -138,7 +138,7 @@ New to this stack? Start with the [suggested reading path](docs/index.md#suggest
 ## Prerequisites
 
 - IBM Cloud ROKS cluster (bare metal with NVMe, or VSI with IBM Cloud Block-backed ODF)
-- Bash 4.3 or later on your workstation (macOS ships 3.2, which cannot run the scripts)
+- Bash 4.4 or later on your workstation (macOS ships 3.2, which cannot run the scripts)
 - OpenShift Virtualization (KubeVirt) installed and configured
 - ODF (OpenShift Data Foundation) installed with Ceph healthy
 - `oc` CLI authenticated to the cluster
@@ -306,4 +306,4 @@ Edit `00-config.sh` to adjust:
 
 With the default configuration on a single-zone cluster, the full matrix is 4,536 test permutations: 14 pools (11 ODF and 3 File CSI) × 3 VM sizes × 3 PVC sizes × 3 concurrency levels × 12 profile and block size combinations (three profiles at three block sizes, and three profiles with their own block sizes). ODF pools that need more hosts than the cluster has are skipped, which lowers the count. VMs are created once per (pool × vm_size × pvc_size × concurrency) group and reused across profiles and block sizes.
 
-Run one pool after another, at the script's own estimate of about 190 seconds per test, the full matrix takes about **10 days** and one pool about **17 hours**. These figures are calculated, not measured. Narrow the run with `--pool`, `--filter` or `--exclude`, or run pools side by side with `--parallel`. Use `--quick` for a first check (about 2–4 hours) and `--dry-run` to see the count and estimate for your own settings.
+Run one pool after another, the full matrix takes at least **27 hours per pool**, which is about **16 days** for all 14 pools. This is calculated from the fio job files (each job section runs for 130 seconds), not measured, and leaves out VM creation and file prefill. The estimate that `--dry-run` prints is lower because it counts one section per test. Narrow the run with `--pool`, `--filter` or `--exclude`, or run pools side by side with `--parallel`. Use `--quick` for a first check (at least 17 minutes per pool, so 3 to 4 hours or more).

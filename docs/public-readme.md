@@ -8,7 +8,7 @@ This is not an IBM product. It is not supported by IBM or by Red Hat.
 
 ## Status
 
-Working, not released: there are no version numbers, packages or release files. The scripts were developed against two clusters: a 3-node bare metal Red Hat OpenShift on IBM Cloud (ROKS) cluster with ODF, and a self-managed 3-node OpenShift cluster with ODF. The results in the guides come from those clusters. Another cluster, with other hardware or another ODF version, gives different numbers. Run one pool after another, the full test matrix takes about 10 days by the script's own estimate (calculated, not measured). A quick run takes about 2 to 4 hours.
+Working, not released: there are no version numbers, packages or release files. The scripts were developed against two clusters: a 3-node bare metal Red Hat OpenShift on IBM Cloud (ROKS) cluster with ODF, and a self-managed 3-node OpenShift cluster with ODF. The results in the guides come from those clusters. Another cluster, with other hardware or another ODF version, gives different numbers. Run one pool after another, the full test matrix takes at least 27 hours per storage option, about 16 days for 14 of them (calculated, not measured). A quick run takes at least 3 to 4 hours.
 
 The scripts create and delete VMs, volumes and storage classes. Run them only on a cluster you can afford to disturb, not on a production cluster.
 
@@ -18,7 +18,7 @@ The scripts create and delete VMs, volumes and storage classes. Run them only on
 - ODF installed with Ceph healthy, to test the ODF pools.
 - `oc` signed in to the cluster with a cluster administrator account.
 - `virtctl`, to reach the test VMs over SSH.
-- Bash 4.3 or later (macOS ships 3.2, which cannot run the scripts).
+- Bash 4.4 or later (macOS ships 3.2, which cannot run the scripts).
 - `jq`, and Python 3 with `openpyxl` for the Excel report.
 
 The guide [Prepare a ROKS cluster and tools](docs/guides/prerequisites.md) lists the cluster settings, the tools and a checklist.
