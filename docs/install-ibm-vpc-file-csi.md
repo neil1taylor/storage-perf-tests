@@ -542,11 +542,11 @@ The deploy script creates 14 StorageClasses. For dp2 performance testing on a si
 
 | StorageClass | IOPS | Min PVC Size |
 |---|---|---|
-| `ibmc-vpc-file-500-iops` | 500 | 20Gi |
+| `ibmc-vpc-file-500-iops` | 500 | 10Gi |
 | `ibmc-vpc-file-1000-iops` | 1000 | 40Gi |
 | `ibmc-vpc-file-3000-iops` | 3000 | 120Gi |
 
-The dp2 profile enforces a max ~25 IOPS/GB ratio — PVC creation fails if the size is too small for the requested IOPS.
+The dp2 profile limits the IOPS of a file share by its size — PVC creation fails if the size is too small for the requested IOPS. See [IBM Cloud file share profiles](https://cloud.ibm.com/docs/vpc?topic=vpc-file-storage-profiles).
 
 **Skip these on single-zone clusters** (identical performance or unsupported):
 - `-metro-` variants — same I/O path on single-zone
