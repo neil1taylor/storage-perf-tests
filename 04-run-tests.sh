@@ -58,8 +58,8 @@ while [[ $# -gt 0 ]]; do
       ;;
     --resume)   RESUME_RUN_ID="$2"; shift 2 ;;
     --dry-run)  DRY_RUN=true; shift ;;
-    --filter)   FILTER_PATTERNS+=("$2"); shift 2 ;;
-    --exclude)  EXCLUDE_PATTERNS+=("$2"); shift 2 ;;
+    --filter)   [[ -n "$2" ]] && FILTER_PATTERNS+=("$2"); shift 2 ;;
+    --exclude)  [[ -n "$2" ]] && EXCLUDE_PATTERNS+=("$2"); shift 2 ;;
     --extra-sc) EXTRA_STORAGE_CLASSES+=("$2"); shift 2 ;;
     --scale-test)    SCALE_TEST_MODE=true; shift ;;
     --qd-sweep)      QD_SWEEP_MODE=true; shift ;;
