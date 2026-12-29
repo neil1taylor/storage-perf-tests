@@ -126,7 +126,7 @@ This is the main step. Choose one of three modes:
 
 Runs every combination of pools, VM sizes, PVC sizes, concurrency levels, fio profiles, and block sizes. See [Test Matrix Explained](../architecture/test-matrix-explained.md) for details on what this covers.
 
-**Duration:** at least 16 days for the default 4,536 tests run one pool after another (calculated from the fio job files, not measured; the `--dry-run` estimate is lower). Use `--pool`, `--filter`, `--exclude` or `--parallel` to shorten it, and `--dry-run` to see the estimate for your settings.
+**Duration:** at least 16 days for the default 4,536 tests run one pool after another (calculated from the fio job files, not measured; the `--dry-run` estimate adds about 60 s of overhead per test, so it is about 19 days). Use `--pool`, `--filter`, `--exclude` or `--parallel` to shorten it, and `--dry-run` to see the estimate for your settings.
 
 ### Quick Smoke Test
 

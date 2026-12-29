@@ -125,7 +125,7 @@ Prints the full test matrix dimensions, resource requirements, and estimated run
 ./04-run-tests.sh --filter "rep3:*:*:*:*:*" --dry-run
 ```
 
-Output includes: total permutations, VM group count, max concurrent VMs, max PVC storage per group, and estimated wall-clock time (based on `FIO_RUNTIME + FIO_RAMP_TIME + ~60s` overhead per test).
+Output includes: total permutations, VM group count, max concurrent VMs, max PVC storage per group, and estimated wall-clock time (`FIO_RUNTIME + FIO_RAMP_TIME` for each fio job section, plus about 60 s overhead per test).
 
 ### Test Filtering (`--filter`, `--exclude`)
 

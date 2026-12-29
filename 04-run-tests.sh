@@ -1154,6 +1154,14 @@ total_tests=$(( pool_test_count * ${#ALL_POOLS[@]} ))
 log_info "Total test permutations: ${total_tests}"
 
 # ---------------------------------------------------------------------------
+# fio job sections in a profile. They run one after another (stonewall), each
+# for FIO_RUNTIME + FIO_RAMP_TIME.
+# ---------------------------------------------------------------------------
+count_job_sections() {
+  grep '^\[' "${SCRIPT_DIR}/fio-profiles/$1.fio" | grep -vc '^\[global\]'
+}
+
+# ---------------------------------------------------------------------------
 # Dry-run mode — preview the test matrix and exit
 # ---------------------------------------------------------------------------
 if [[ "${DRY_RUN}" == true ]]; then
@@ -1183,7 +1191,12 @@ if [[ "${DRY_RUN}" == true ]]; then
   # Count groups and permutations
   group_count=0
   test_count=0
+  section_count=0
   filter_skipped=0
+  declare -A job_sections=()
+  for profile in "${FIO_PROFILES[@]}"; do
+    job_sections["${profile}"]=$(count_job_sections "${profile}")
+  done
   for pool_name in "${ALL_POOLS[@]}"; do
     for vm_def in "${VM_SIZES[@]}"; do
       IFS=':' read -r size_label _ _ <<< "${vm_def}"
@@ -1195,6 +1208,7 @@ if [[ "${DRY_RUN}" == true ]]; then
               key="${pool_name}:${size_label}:${pvc_size}:${conc}:${profile}:native"
               if should_run_test "${key}"; then
                 ((test_count += 1))
+                ((section_count += job_sections[${profile}]))
                 group_has_tests=true
               else
                 ((filter_skipped += 1))
@@ -1213,6 +1227,7 @@ if [[ "${DRY_RUN}" == true ]]; then
                 key="${pool_name}:${size_label}:${pvc_size}:${conc}:${profile}:${bs}"
                 if should_run_test "${key}"; then
                   ((test_count += 1))
+                  ((section_count += job_sections[${profile}]))
                   group_has_tests=true
                 else
                   ((filter_skipped += 1))
@@ -1243,7 +1258,8 @@ if [[ "${DRY_RUN}" == true ]]; then
     log_info "Max total PVC:       $(( max_pvc_storage_gi * PARALLEL_POOLS ))Gi (worst case)"
   fi
   log_info ""
-  log_info "Estimated runtime:   ~$(( test_count * (FIO_RUNTIME + FIO_RAMP_TIME + 60) ))s / ~$(( test_count * (FIO_RUNTIME + FIO_RAMP_TIME + 60) / 60 ))min (${FIO_RUNTIME}s runtime + ${FIO_RAMP_TIME}s ramp + ~60s overhead per test)"
+  estimate_s=$(( section_count * (FIO_RUNTIME + FIO_RAMP_TIME) + test_count * 60 ))
+  log_info "Estimated runtime:   ~${estimate_s}s / ~$(( estimate_s / 60 ))min (${section_count} fio job sections of ${FIO_RUNTIME}s runtime + ${FIO_RAMP_TIME}s ramp, plus ~60s overhead per test)"
   log_info ""
   log_info "No resources will be created (dry run)."
   exit 0
