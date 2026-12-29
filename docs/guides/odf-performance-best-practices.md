@@ -114,9 +114,9 @@ Source: [ODF OSD resource tuning write-up](../examples/odf-osd-resource-tuning-2
 
 What to do: bind your VM data PVCs to **`ocs-storagecluster-ceph-rbd-virtualization`**, not the generic `ocs-storagecluster-ceph-rbd`. Both back the same `ocs-storagecluster-cephblockpool`, but the virt SC adds `imageFeatures: layering,deep-flatten,exclusive-lock,object-map,fast-diff` and `mapOptions: krbd:rxbounce`.
 
-What you gain: avoids the **~7× write IOPS penalty** observed on pools missing `exclusive-lock` (write-back caching disabled), and the `rxbounce` correctness fix for guest CRC errors.
+What you gain: the `rxbounce` correctness fix for guest CRC errors, and the image features `exclusive-lock`, `object-map` and `fast-diff`.
 
-Gap: there is no *paired* "with vs without" measurement at the saturation workload. What exists is the historical observation that custom pools without these features were ~7× slower on writes (documented in the latency-patterns guide). The direction is unambiguous.
+Gap: there is no *paired* "with vs without" measurement at the saturation workload. In the [ranking runs](latency-patterns.md), `rep3-virt` and `rep3` (the default ODF block StorageClass) measured about the same, so no speed gain is shown. A figure of about 7× lower write IOPS for custom pools without these features appears in this suite's notes, but no run held in the repository shows it.
 
 Cost: none.
 
@@ -363,7 +363,7 @@ Lookup tables for every knob the staircase touches, plus the things to avoid. Us
 
 | # | Knob | Default | Value to apply | Measured impact | Cost / risk |
 |---|---|---|---|---|---|
-| 1 | Pool for VM data disks | n/a | **`ocs-storagecluster-ceph-rbd-virtualization`** (the OOB "virt" SC) | Custom pools without VM-optimized image features showed ~7× worse write IOPS | None — it's already there |
+| 1 | Pool for VM data disks | n/a | **`ocs-storagecluster-ceph-rbd-virtualization`** (the OOB "virt" SC) | Provides the image features and `rxbounce` | None — it's already there |
 | 2 | If creating custom RBD pools | n/a | Match: `imageFeatures: layering,deep-flatten,exclusive-lock,object-map,fast-diff`, `mapOptions: krbd:rxbounce`, `targetSizeRatio: 0.1`, `deviceClass: ssd` | Without `exclusive-lock` write caching is disabled (multi-× write penalty); without `rxbounce` guest OS sees CRC errors | StorageClass parameters are immutable — get them right at creation |
 | 3 | `StorageCluster.spec.resourceProfile` | `balanced` (2 vCPU / 5 GiB per OSD) | **`performance`** (4 vCPU / 8 GiB per OSD) when the cluster has the headroom | rep3-virt 5 ms write-p99 ceiling: 32 → 48 VMs (+50%) | OSD CPU/memory commitment doubles |
 | 4 | Pool replication | n/a | **rep3 for prod**, rep2 if your workload tolerates reduced fault domain, **rep1 is benchmarking only** | rep3→rep2: +25% density at balanced. rep2→rep1: +60% more (no redundancy) | Lower replication = fewer surviving copies on node failure |
@@ -403,12 +403,12 @@ The default cluster ships two RBD StorageClasses pointing at the same `ocs-stora
 
 For VM disks, **always pick the virtualization SC** (or replicate its parameters). The two critical knobs:
 
-- **`exclusive-lock`** enables write-back caching and single-writer optimizations in the RBD client. Without it, every write is uncached. This was the dominant single cause of the ~7× lower write IOPS seen when custom pools omitted it, even though both pools sat on the same Ceph backend.
+- **`exclusive-lock`** gives one client at a time write access to the image, which `object-map` and `fast-diff` depend on. A figure of about 7× lower write IOPS for custom pools without it appears in this suite's notes, but no run held in the repository shows it.
 - **`krbd:rxbounce`** is a correctness fix — guest OSes (notably Windows but also some Linux kernels) see CRC errors with kernel-space RBD without it.
 
 In the suite the convention `rep3-virt` references this SC.
 
-Evidence: [latency-patterns.md §"rep3-virt advantage"](latency-patterns.md).
+Measurements: [latency-patterns.md, "rep3-virt and rep3 measure about the same"](latency-patterns.md#rep3-virt-and-rep3-measure-about-the-same).
 
 ## Why setting 2: If you must create a custom pool, match the OOB spec
 
