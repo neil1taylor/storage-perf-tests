@@ -265,6 +265,19 @@ test_tune_sweep_unknown_config() {
 }
 
 # -----------------------------------------------------------------------------
+# db-oltp has four job sections, each run for FIO_RUNTIME + FIO_RAMP_TIME, plus
+# about 60 s of overhead for the one test: 4 x 130 + 60.
+test_dry_run_estimate_counts_job_sections() {
+  echo "test_dry_run_estimate_counts_job_sections:"
+  local out
+  out=$(OC_SKIP_CLUSTER_CHECK=true FIO_RUNTIME=120 FIO_RAMP_TIME=10 \
+    ./04-run-tests.sh --dry-run --filter "rep3:small:150Gi:1:db-oltp:native" 2>&1) || true
+  echo "${out}" | grep -q "Estimated runtime:   ~580s" \
+    || { _fail "$(echo "${out}" | grep 'Estimated runtime' || echo 'no estimate printed')"; return; }
+  _pass "dry-run estimate counts every fio job section"
+}
+
+# -----------------------------------------------------------------------------
 test_tune_sweep_report_html() {
   echo "test_tune_sweep_report_html:"
   OC_SKIP_CLUSTER_CHECK=true source 00-config.sh >/dev/null 2>&1
@@ -347,6 +360,7 @@ test_render_cstate_machineconfig
 test_qd_sweep_dry_run
 test_tune_sweep_dry_run
 test_tune_sweep_unknown_config
+test_dry_run_estimate_counts_job_sections
 test_tune_sweep_report_html
 test_site_held_page_not_published
 test_site_no_liquid_in_published_pages
