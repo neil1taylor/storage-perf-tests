@@ -8,22 +8,22 @@ This guide explains the latency patterns observed across storage backends in the
 
 The patterns described here are based on random 4k I/O (the `random-rw` profile with 4k block size), which is the most latency-sensitive workload and the standard benchmark for storage comparison.
 
-**Check the figures before you use them.** Several figures on this page do not match the ranking reports in the repository. For example, those reports show `rep2` ahead of `rep3-virt` on random 4k IOPS, and average write latency under 10 ms for the replicated RBD pools. Take numbers from the [ranking report](../examples/ranking-report-example.html), not from this page.
+The figures come from two ranking runs held in the suite: [27 February 2026](../examples/ranking-report-example.html), which covers every backend on this page, and [28 February 2026](../ranking-perf-20260228-164717.html), which covers the ODF pools. Each test used one VM (4 vCPU, 8 GiB) with a 150 GiB disk, a queue depth of 32, four fio jobs and a 60-second run. Where a range is given for an ODF pool, it spans both runs. Other clusters, sizes and VM counts give other figures.
 
 ## By the end of this guide you will
 
-- Know the four latency profiles seen in the ranking benchmarks.
-- Know why volumeMode Block and erasure coding change write latency.
+- Know the four latency profiles seen in the ranking runs.
+- Know why volume mode and erasure coding change write latency.
 - Know how a latency ranking can mislead.
 
-![A test VM running 4k random fio reaches four backends: replicated Ceph RBD, CephFS, IBM Cloud File and Pool CSI, and erasure coded Ceph RBD, each with a different latency range.](images/latency-patterns.drawio.svg)
+![A test VM running 4k random fio reaches four backends: replicated Ceph RBD, CephFS, IBM Cloud File CSI and erasure coded Ceph RBD, each with its own average read and write latency.](images/latency-patterns.drawio.svg)
 
 [Download the editable diagram](images/latency-patterns.drawio.svg). Bold labels are the four backends this guide compares; the grey label is the test VM.
 
-1. Ceph RBD replicated: reads under 1 ms, writes 36 to 87 ms.
-2. CephFS: writes 13 to 377 ms at p99.
-3. IBM Cloud File and Pool CSI over NFS: reads 2 to 128 ms, writes 5 to 130 ms.
-4. Ceph RBD erasure coded: reads 5 to 10 ms, writes 100 to 170 ms.
+1. Ceph RBD replicated: average reads about 1 ms, writes 6 to 9 ms.
+2. CephFS: average reads about 1.5 ms, writes 14 to 21 ms.
+3. IBM Cloud File CSI over NFS: average reads 21 to 128 ms, writes 22 to 130 ms.
+4. Ceph RBD erasure coded: average reads about 1.5 ms, writes 10 to 12 ms.
 
 ## Terms used in this guide
 
@@ -37,226 +37,173 @@ The patterns described here are based on random 4k I/O (the `random-rw` profile 
 
 ## The Big Picture
 
-Four distinct latency profiles emerge from the benchmarks:
+| Backend | Read average | Write average | Write p99 | Pattern |
+|---|---|---|---|---|
+| Ceph RBD replicated (Block PVC) | 1.0 to 1.2 ms | 6 to 9 ms | 97 to 194 ms | Fast reads, long write tail |
+| CephFS | 1.2 to 1.5 ms | 14 to 21 ms | 434 to 751 ms | Longest write tail |
+| Ceph RBD erasure coded (ec-2-1) | about 1.5 ms | 10 to 12 ms | 177 to 279 ms | Slower writes than replicated |
+| IBM Cloud File CSI (NFS) | 21 to 128 ms | 22 to 130 ms | 27 to 175 ms | Reads and writes alike, set by the IOPS tier |
 
-| Backend Type | Read Latency | Write Latency | Pattern |
-|-------------|-------------|--------------|---------|
-| **Ceph RBD (replicated, Block PVC)** | Sub-1ms | 36-87ms | Asymmetric (krbd synchronous writes) |
-| **Ceph CephFS** | Sub-2ms | 13-377ms p99 | RBD-like asymmetry + MDS/indirection overhead |
-| **IBM Cloud File/Pool CSI (NFS)** | 2-128ms | 5-130ms | Symmetric, tier-dependent |
-| **Ceph RBD (erasure coded)** | 5-10ms | 100-170ms | Asymmetric with EC overhead |
+## Volume mode
 
-Each pattern has a distinct cause rooted in the storage architecture.
+The suite creates the data disk of a VM with `volumeMode: Block` on the Ceph RBD pools, and with `volumeMode: Filesystem` on CephFS, File CSI and Pool CSI.
 
-## The volumeMode: Block Discovery
+With `volumeMode: Filesystem`, KubeVirt creates a `disk.img` file on the PVC, and each guest I/O passes through that file and its filesystem. With `volumeMode: Block`, QEMU uses the block device directly. Use `Block` for VM disks on RBD.
 
-The single most impactful finding from the write latency investigation was the role of PVC `volumeMode`. With the default `volumeMode: Filesystem`, KubeVirt creates a `disk.img` file on the PVC mount and QEMU opens it as `driver: file` without `aio: native`. This causes a **48x write penalty** compared to `volumeMode: Block`, where QEMU gets direct block device passthrough (`driver: host_device`, `aio: native`).
+The two ranking runs contain no `Filesystem` test of the RBD pools, so they do not show how large the difference is.
 
-All RBD pool benchmarks now use `volumeMode: Block`. CephFS and NFS pools use `volumeMode: Filesystem` (required by their storage backends). The latency numbers in this guide reflect the Block PVC configuration for RBD.
+## Ceph RBD replicated: fast reads, slower writes
 
-For the full layer-by-layer analysis, see the ODF Write Latency Investigation Report.
+| Pool (27 February run) | Read average | Write average | Read p99 | Write p99 |
+|---|---|---|---|---|
+| rep2 | 1.0 ms | 5.9 ms | 1.7 ms | 97 ms |
+| rep3-virt | 1.2 ms | 6.6 ms | 1.9 ms | 104 ms |
+| rep3 | 1.2 ms | 6.2 ms | 1.9 ms | 104 ms |
+| rep3-enc | 1.2 ms | 6.2 ms | 1.9 ms | 106 ms |
 
-## Ceph RBD Replicated: Fast Reads, Expensive Writes
+### Why reads are fast
 
-Replicated Ceph pools (rep2, rep3-virt, rep3-enc) show the most striking pattern — reads are fast but writes still carry overhead from synchronous krbd replication.
-
-Typical numbers (with `volumeMode: Block`):
-
-| Pool | Read Avg | Write Avg | Read p99 | Write p99 |
-|------|----------|-----------|----------|-----------|
-| rep3-virt | ~0.95ms | ~46ms | ~15ms | ~90ms |
-| rep2 | ~1.1ms | ~37ms | ~16ms | ~104ms |
-| rep3-enc | ~1.3ms | ~50ms | ~16ms | ~127ms |
-
-### Why Reads Are Fast
-
-A read only needs one OSD. The primary OSD for a placement group serves the read directly, often from its NVMe page cache. The path is:
+A read needs one OSD. The primary OSD for a placement group serves the read, often from its cache:
 
 ```
-VM → QEMU (host_device, aio=native) → krbd → primary OSD (NVMe cache hit) → response
+VM → QEMU → krbd → primary OSD → response
 ```
 
-One network hop, one disk access (often cached). Sub-millisecond latency is expected for cached 4k reads on NVMe-backed OSDs. With `volumeMode: Block`, QEMU uses direct block device passthrough, adding negligible overhead to the storage path.
+### Why writes are slower
 
-### Why Writes Are Still Slower
-
-Write latency is dominated by **synchronous krbd replication** — every 4k write must travel from the guest to the primary OSD, be replicated to all secondary OSDs, and receive acknowledgement before the guest sees completion:
+The primary OSD replicates each write to the other OSDs and waits for them before the guest sees completion:
 
 ```
-VM → QEMU (host_device, aio=native) → krbd → primary OSD → replicate to N-1 secondaries → ack
+VM → QEMU → krbd → primary OSD → replicate to N-1 secondaries → acknowledgement
 ```
 
-Key factors:
-1. **krbd has no write-back cache** — unlike librbd (which delivers 48K IOPS through its write-back cache), the kernel RBD module submits every 4k write as an individual synchronous RADOS operation.
-2. **Ceph replication overhead** — each write must be acknowledged by all replicas (2 for rep2, 3 for rep3), with network round-trips to each OSD.
-3. **Write merges help significantly** — with Block PVCs, QEMU enables 108K+ write merges per test (vs 5 with Filesystem PVCs), which partially compensates for the per-I/O krbd overhead.
+The kernel RBD client (krbd) has no write-back cache, so each write goes to the cluster.
 
-Note: With `volumeMode: Filesystem` (the old default), these numbers were dramatically worse (~700 write IOPS, ~180ms latency) due to QEMU's `file` driver + no `aio=native` on the `disk.img` indirection layer. The Block PVC fix recovered ~48x write performance.
+### rep2 and rep3
 
-### rep2 vs rep3: Fewer Replicas = Lower Write Latency
+rep2 keeps two copies instead of three. Its average write latency was lower than that of rep3 in both runs: 5.9 ms against 6.2 ms on 27 February, and 7.1 ms against 8.6 ms on 28 February. Average read latency differs by 0.1 ms.
 
-rep2 writes to 2 OSDs instead of 3. Fewer replicas means fewer acks to wait for:
+## rep3-virt and rep3 measure about the same
 
-- **rep2 write avg:** ~37ms (2 replica acks)
-- **rep3-virt write avg:** ~46ms (3 replica acks)
+The `rep3-virt` pool uses the ODF virtualization StorageClass, which sets the `exclusive-lock`, `object-map` and `fast-diff` image features and the `rxbounce` map option. The `rep3` pool uses the default ODF block StorageClass.
 
-The ~24% difference is consistent with the additional replica round-trip. For reads, rep2 and rep3 perform identically — both serve from a single primary OSD.
+| Measure (27 February run) | rep2 | rep3 | rep3-virt |
+|---|---|---|---|
+| Random 4k IOPS | 71,966 | 64,504 | 64,483 |
+| Mixed 70/30 4k IOPS | 53,574 | 49,203 | 48,641 |
+| Sequential 1M throughput (MiB/s) | 8,306 | 7,616 | 7,599 |
 
-## The rep3-virt Advantage: VM-Optimized StorageClass
-
-The `rep3-virt` StorageClass uses the ODF virtualization SC with `exclusive-lock`, `object-map`, and `fast-diff` image features plus `rxbounce` map option. In the benchmarks, **rep3-virt is clearly the top performer**:
-
-- **rep3-virt random IOPS:** 186,012
-- **rep2 random IOPS:** 125,802
-
-### Why rep3-virt Outperforms
-
-With `volumeMode: Block`, the `exclusive-lock` feature enables write optimizations at the OSD level — single-writer guarantees allow the OSD to skip coordination overhead. The `object-map` feature speeds up sparse image operations. Combined with `rxbounce` (correctness fix for guest OS CRC errors), these features deliver measurable benefits even with O_DIRECT fio workloads.
+`rep2` is ahead on random IOPS and throughput. `rep3-virt` and `rep3` differ by about 1% or less. The 28 February run has no random IOPS or latency figure for `rep3-virt`.
 
 ### Practical choice
 
-Use `rep3-virt` with `volumeMode: Block` for production VMs. This combination delivers the best overall performance — 186K random IOPS and 21.7 GiB/s sequential throughput — while maintaining 3-way replication for data safety.
+Use the virtualization StorageClass with `volumeMode: Block` for VM disks that need three copies. Choose it for the `rxbounce` option, which prevents CRC errors in some guest operating systems, not for a speed gain.
 
-## CephFS Pools: Filesystem Indirection Is Unavoidable
+## CephFS pools: file indirection and a long write tail
 
-CephFS pools (`cephfs-rep3`, `cephfs-rep2`) cannot use `volumeMode: Block` because CephFS provides a POSIX filesystem, not a block device. KubeVirt creates a `disk.img` on the CephFS mount, so CephFS VMs always use the slower file indirection path:
+CephFS pools (`cephfs-rep3`, `cephfs-rep2`) cannot use `volumeMode: Block`, because CephFS is a filesystem, not a block device. KubeVirt creates a `disk.img` file on the CephFS mount:
 
-1. **File-on-filesystem indirection:** Each guest I/O passes through QEMU's file I/O layer and the CephFS POSIX stack before reaching Ceph.
-2. **MDS overhead:** CephFS metadata operations (file open, stat, create) go through MDS daemons, adding latency that RBD doesn't have.
+1. Each guest I/O passes through the QEMU file layer and the CephFS POSIX stack before it reaches Ceph.
+2. File operations such as open and create go through the metadata servers (MDS), which RBD does not have.
 
-CephFS pools exhibit the same read/write asymmetry as RBD (reads from a single OSD, writes to multiple replicas) but with higher baseline latency and extreme write p99 tail latency. For VM workloads, RBD with Block PVCs is strongly preferred unless POSIX shared filesystem semantics are required.
+In both runs, CephFS had the highest average write latency of the ODF pools and by far the highest write p99. Use RBD for VM disks unless you need a shared POSIX filesystem.
 
-## IBM Cloud File CSI: Consistent but Tier-Limited
+## IBM Cloud File CSI: set by the IOPS tier
 
-NFS-based file storage shows a completely different pattern — **symmetric read/write latency**, bounded by the provisioned IOPS tier.
+File CSI shows reads and writes of about equal latency:
 
-| Pool | Read Avg | Write Avg | Read p99 | Write p99 |
-|------|----------|-----------|----------|-----------|
-| ibmc-vpc-file-3000-iops | ~21ms | ~23ms | ~27ms | ~47ms |
-| ibmc-vpc-file-1000-iops | ~64ms | ~65ms | ~87ms | ~78ms |
-| ibmc-vpc-file-500-iops | ~128ms | ~129ms | ~179ms | ~172ms |
+| StorageClass (27 February run) | Read average | Write average | Read p99 | Write p99 |
+|---|---|---|---|---|
+| ibmc-vpc-file-3000-iops | 21 ms | 22 ms | 27 ms | 27 ms |
+| ibmc-vpc-file-1000-iops | 64 ms | 65 ms | 81 ms | 76 ms |
+| ibmc-vpc-file-500-iops | 128 ms | 130 ms | 181 ms | 175 ms |
 
-### Why Symmetric
+### Why reads and writes are alike
 
-Every I/O — read or write — travels the same path:
-
-```
-VM → kernel NFS client → network → IBM Cloud NFS server → response
-```
-
-There is no local replica shortcut for reads (unlike Ceph where the primary OSD may be on the same node). Both directions traverse the same network path to the same managed file server.
-
-### Why Tier-Proportional
-
-The latency roughly scales inversely with the IOPS tier:
-
-- 3000-IOPS: ~22ms average → ~45 IOPS per outstanding I/O
-- 1000-IOPS: ~65ms average → ~15 IOPS per outstanding I/O
-- 500-IOPS: ~129ms average → ~8 IOPS per outstanding I/O
-
-With `iodepth=32` and `numjobs=4`, there are 128 concurrent I/Os in flight. The managed NFS server throttles to the provisioned tier, and queuing theory dictates that latency rises as the server approaches its IOPS cap.
-
-### Low Jitter
-
-The p99/average ratio for file CSI is typically 1.5-2x, compared to larger ratios for Ceph RBD (where p99 is dominated by write tail latency). This means file CSI delivers **more predictable latency** — there are fewer extreme outliers. For workloads where worst-case latency matters more than average latency (e.g., real-time applications, SLA-bound services), this predictability can be valuable despite the higher baseline.
-
-## Erasure Coded Pools: The Write Amplification Penalty
-
-EC pools combine the worst of both worlds for latency:
-
-| Pool | Read Avg | Write Avg | Read p99 | Write p99 |
-|------|----------|-----------|----------|-----------|
-| ec-2-1 | ~5.5ms | ~172ms | ~13ms | ~451ms |
-
-### Why Reads Are Slower Than Replicated
-
-EC reads must decode data from k chunks. For ec-2-1 (k=2, m=1), a read involves:
+Every I/O, read or write, travels the same path:
 
 ```
-VM → krbd → replicated metadata pool (lookup) → EC data pool (read 2 chunks) → decode → response
+VM → NFS client → network → IBM Cloud file share → response
 ```
 
-The extra metadata pool lookup and multi-chunk read add ~4-5ms over a replicated read.
+No local replica shortens the path for reads.
 
-### Why Writes Are Much Slower
+### Why latency follows the tier
 
-EC writes must:
+With a queue depth of 32 and four jobs, 128 I/Os are in flight. The file share limits the rate to its tier, so each I/O waits longer on a lower tier. Total random 4k IOPS were 5,839 on the 3000-IOPS class, 1,984 on the 1000-IOPS class and 989 on the 500-IOPS class.
 
-1. Encode data into k data chunks + m coding chunks
-2. Write to the **replicated metadata pool** (image headers, object-map)
-3. Write all k+m chunks to the **EC data pool** across k+m OSDs
-4. Wait for all chunks to be acknowledged
+### Low jitter
 
-For ec-2-1, that's 3 OSDs to ack (vs 2 for rep2 or 3 for rep3), but with the added overhead of parity calculation and the metadata pool round-trip.
+The p99 latency was 1.2 to 1.4 times the average. On replicated RBD the write p99 was more than ten times the write average. File CSI is therefore more predictable, at a higher average latency.
 
-### The 451ms Write p99
+## Erasure coded pools: slower writes
 
-The EC write p99 is the **single worst metric in the entire ranking**. This happens because:
+| Pool (27 February run) | Read average | Write average | Read p99 | Write p99 |
+|---|---|---|---|---|
+| ec-2-1 | 1.5 ms | 10 ms | 2.6 ms | 177 ms |
 
-- Parity computation adds CPU time in the critical path
-- Writing to both a metadata pool and a data pool serializes some operations
-- With 3 OSDs in the write path and parity overhead, the probability of at least one slow OSD response is higher
-- The tail latency compounds across these serial stages
+Average write latency was about 1.7 times that of `rep2` in both runs. Read latency was close to that of the replicated pools.
 
-### When EC Still Makes Sense
+### Why reads cost a little more
 
-EC trades latency for **storage efficiency**. ec-2-1 uses 1.5x raw capacity (vs 2x for rep2 or 3x for rep3). For workloads that are:
+For ec-2-1 (two data chunks, one coding chunk), a read collects the data chunks from more than one OSD:
 
-- **Read-heavy** — EC read latency (~5.5ms) is acceptable for many applications
-- **Throughput-oriented** — Sequential 1M reads/writes are less latency-sensitive, and EC's bandwidth can be competitive
-- **Capacity-constrained** — When you need to store more data than replication allows
+```
+VM → krbd → replicated metadata pool → erasure coded data pool → response
+```
 
-EC is a poor choice for write-latency-sensitive workloads (databases, transactional systems).
+### Why writes cost more
 
-## How the Latency Ranking Can Mislead
+An erasure coded write must:
 
-The ranking report sorts by **avg p99 = (read_p99 + write_p99) / 2**. This single-number summary can be misleading:
+1. Split the data into k data chunks and calculate m coding chunks.
+2. Write the image metadata to a replicated pool.
+3. Write all k+m chunks to k+m OSDs.
+4. Wait for all of them.
 
-| Rank | Pool | Read p99 | Write p99 | Avg p99 |
-|------|------|----------|-----------|---------|
-| #1 | bench-pool | 8ms | 64ms | 36ms |
-| #2 | ibmc-vpc-file-3000-iops | 27ms | 47ms | 37ms |
-| #3 | rep3-virt | 15ms | 90ms | 52ms |
+### When erasure coding still makes sense
 
-Bench-pool and File CSI "win" despite having worse read latency than Ceph because their consistent writes don't drag the average up as much. Ceph RBD delivers sub-1ms average reads but write p99 of 90-127ms dominates the averaged metric.
+Erasure coding trades latency for storage efficiency. ec-2-1 uses 1.5 times the data size in raw capacity, against 2 times for rep2 and 3 times for rep3. Consider it for read-heavy data, or where capacity is the limit. Test sequential throughput first: on 27 February ec-2-1 reached 5,814 MiB/s against 7,616 MiB/s for rep3, and on 28 February 4,214 MiB/s against 7,966 MiB/s.
 
-### Choosing the Right Metric for Your Workload
+## How the latency ranking can mislead
 
-| Workload | Look At | Why |
+The ranking report sorts by **average p99 = (read p99 + write p99) / 2**. In the 27 February run the first three places were:
+
+| Rank | Pool | Read p99 | Write p99 | Average p99 |
+|---|---|---|---|---|
+| 1 | ibmc-vpc-file-3000-iops | 27 ms | 27 ms | 27 ms |
+| 2 | bench-pool (Pool CSI) | 2 ms | 62 ms | 32 ms |
+| 3 | rep2 | 2 ms | 97 ms | 49 ms |
+
+File CSI ranks first although its reads are more than ten times slower than those of `rep2`, because its short write tail keeps the average low.
+
+### Choose the right measure for your workload
+
+| Workload | Look at | Why |
 |----------|---------|-----|
-| Read-heavy database | Read avg, read p99 | Writes are WAL-only, reads dominate |
-| Write-heavy logging/events | Write avg, write p99 | Ingestion rate matters most |
-| Mixed OLTP | Both, weighted by R/W ratio | A 70/30 workload cares 70% about reads |
-| Latency-SLA service | Max of (read p99, write p99) | SLA doesn't distinguish R vs W |
-| Throughput pipeline | Sequential BW | Latency is less important for bulk I/O |
+| Read-heavy database | Read average, read p99 | Reads dominate |
+| Write-heavy logging or events | Write average, write p99 | The ingestion rate matters most |
+| Mixed OLTP | Both, weighted by the read and write ratio | A 70/30 workload is mostly reads |
+| Service with a latency SLA | The higher of read p99 and write p99 | An SLA does not separate reads and writes |
+| Throughput pipeline | Sequential throughput | Latency matters less for bulk I/O |
 
-For most VM workloads (general-purpose, databases, web applications), **read latency dominates** because applications issue far more reads than writes. In this case, Ceph RBD's sub-1ms reads make it the clear winner despite the ranking table suggesting otherwise.
+## IBM Cloud Pool CSI: pre-provisioned NFS
 
-## IBM Cloud Pool CSI: Pre-Provisioned NFS
+Pool CSI (`bench-pool`) serves volumes from a file share pool that is provisioned in advance, by default with 40,000 IOPS. Its latency is not that of a File CSI tier: in the 27 February run it measured 1.7 ms average read, 4.3 ms average write and 62 ms write p99, with 53,506 random 4k IOPS.
 
-Pool CSI (`bench-pool`) uses the same underlying IBM Cloud VPC NFS infrastructure as File CSI but with a pre-provisioned pool of file shares. The latency characteristics are similar to File CSI at the equivalent IOPS tier — symmetric read/write with tier-proportional latency.
+A PVC binds quickly from the pool, because no new file share has to be created.
 
-The key difference is **PVC bind time**: Pool CSI binds PVCs almost instantly from the pre-provisioned pool (no API call to create a new file share), making VM startup significantly faster. The steady-state I/O performance during fio benchmarks is determined by the pool's total provisioned IOPS.
+## Summary
 
-## Summary of Key Findings
-
-1. **`volumeMode: Block` is critical for RBD performance.** The default `volumeMode: Filesystem` causes KubeVirt to create a `disk.img` file, which QEMU opens as `driver: file` without `aio=native`. Switching to Block gives QEMU `host_device` + `aio=native` — a 48x write IOPS improvement (from ~700 to ~34,000 IOPS).
-
-2. **Ceph RBD reads are sub-1ms with Block PVCs.** With direct block device passthrough, the QEMU overhead is negligible. Read latency is dominated by the krbd-to-OSD network hop.
-
-3. **Write latency (36-87ms) is driven by synchronous krbd replication.** Every 4k write must round-trip to all replica OSDs. krbd has no write-back cache (unlike librbd). This is a fundamental architectural constraint, not a configuration issue.
-
-4. **rep3-virt is the clear winner** with 186K random IOPS, 21.7 GiB/s sequential throughput, and sub-1ms read latency. The VM-optimized StorageClass features (`exclusive-lock`, `object-map`, `fast-diff`) provide measurable benefits with Block PVCs.
-
-5. **File CSI has symmetric, tier-proportional latency** — no read/write asymmetry, IOPS scales with tier, and low jitter (p99 ~1.5-2x average). Good for predictability-sensitive workloads.
-
-6. **EC pools have the worst write tail latency** (451ms p99) due to parity computation + metadata pool round-trip + multi-chunk writes. Use only for read-heavy or throughput-oriented workloads.
-
-7. **CephFS cannot benefit from Block PVCs** and retains the file indirection overhead. Use RBD for VM workloads unless POSIX shared filesystem semantics are required.
+1. Use `volumeMode: Block` for VM disks on Ceph RBD.
+2. Replicated Ceph RBD reads average about 1 ms and writes 6 to 9 ms. The write p99 is 97 to 194 ms.
+3. `rep2` was ahead of `rep3` and `rep3-virt` on random IOPS. `rep3-virt` and `rep3` measured about the same.
+4. File CSI reads and writes have about equal latency, set by the IOPS tier.
+5. CephFS had the longest write tail, 434 to 751 ms at p99.
+6. Erasure coded writes averaged about 1.7 times those of `rep2`.
 
 ## Next steps
 
-- ODF Write Latency Investigation — Layer-by-layer analysis proving `disk.img` file indirection as the primary write latency bottleneck, and `volumeMode: Block` as the fix
 - [Understanding Results](understanding-results.md) — How to read all report formats and analysis tips
 - [fio Profiles Reference](../architecture/fio-profiles-reference.md) — What each benchmark profile measures
 - [CephBlockPool Setup](ceph-pool-setup.md) — Image features, VM-optimized settings, and performance impact
@@ -267,4 +214,4 @@ The key difference is **PVC bind time**: Pool CSI binds PVCs almost instantly fr
 - Ceph pools: [https://docs.ceph.com/en/latest/rados/operations/pools/](https://docs.ceph.com/en/latest/rados/operations/pools/)
 - fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
 - KubeVirt user guide: [https://kubevirt.io/user-guide/](https://kubevirt.io/user-guide/)
-- The latency figures come from the ranking reports in the test suite files (see [Prepare a ROKS cluster and tools](../guides/prerequisites.md)): `docs/ranking-perf-20260228-164717.html` and `docs/compare-perf-20260228-164717-vs-perf-20260227-203655.html`.
+- The latency, IOPS and throughput figures: [ranking run of 27 February 2026](../examples/ranking-report-example.html) and [ranking run of 28 February 2026](../ranking-perf-20260228-164717.html)

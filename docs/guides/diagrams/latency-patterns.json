@@ -6,7 +6,7 @@
   "Bold: the four latency profiles",
   "1  Ceph RBD replicated",
   "2  CephFS",
-  "3  IBM Cloud File and Pool CSI (NFS)",
+  "3  IBM Cloud File CSI (NFS)",
   "4  Ceph RBD erasure coded"
  ],
  "legend_width": 560,
@@ -21,7 +21,7 @@
   {
    "id": "rbd",
    "icon": "CephPool",
-   "label": "Ceph RBD replicated\nread under 1 ms, write 36-87 ms",
+   "label": "Ceph RBD replicated\nread about 1 ms, write 6-9 ms",
    "x": 620,
    "y": 190,
    "new": true,
@@ -30,7 +30,7 @@
   {
    "id": "cfs",
    "icon": "CephPool",
-   "label": "CephFS\nwrite p99 13-377 ms",
+   "label": "CephFS\nread about 1.5 ms, write 14-21 ms",
    "x": 620,
    "y": 350,
    "new": true,
@@ -39,7 +39,7 @@
   {
    "id": "nfs",
    "icon": "FileStorage",
-   "label": "IBM Cloud File and Pool CSI\nread 2-128 ms, write 5-130 ms",
+   "label": "IBM Cloud File CSI\nread 21-128 ms, write 22-130 ms",
    "x": 620,
    "y": 510,
    "new": true,
@@ -48,7 +48,7 @@
   {
    "id": "ec",
    "icon": "CephPool",
-   "label": "Ceph RBD erasure coded\nread 5-10 ms, write 100-170 ms",
+   "label": "Ceph RBD erasure coded\nread about 1.5 ms, write 10-12 ms",
    "x": 620,
    "y": 670,
    "new": true,
