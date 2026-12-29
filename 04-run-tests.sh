@@ -40,8 +40,8 @@ SCALE_LATENCY_SLA_CLI=""
 PARALLEL_POOLS=1
 RESUME_RUN_ID=""
 DRY_RUN=false
-FILTER_PATTERN=""
-EXCLUDE_PATTERN=""
+FILTER_PATTERNS=()
+EXCLUDE_PATTERNS=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -58,8 +58,8 @@ while [[ $# -gt 0 ]]; do
       ;;
     --resume)   RESUME_RUN_ID="$2"; shift 2 ;;
     --dry-run)  DRY_RUN=true; shift ;;
-    --filter)   FILTER_PATTERN="$2"; shift 2 ;;
-    --exclude)  EXCLUDE_PATTERN="$2"; shift 2 ;;
+    --filter)   FILTER_PATTERNS+=("$2"); shift 2 ;;
+    --exclude)  EXCLUDE_PATTERNS+=("$2"); shift 2 ;;
     --extra-sc) EXTRA_STORAGE_CLASSES+=("$2"); shift 2 ;;
     --scale-test)    SCALE_TEST_MODE=true; shift ;;
     --qd-sweep)      QD_SWEEP_MODE=true; shift ;;
@@ -87,8 +87,8 @@ while [[ $# -gt 0 ]]; do
       echo "  --parallel [N]       Run pools in parallel (auto-scale to cluster capacity, or specify N)"
       echo "  --resume <id>        Resume an interrupted run, skipping completed tests"
       echo "  --dry-run            Preview test matrix without creating any resources"
-      echo "  --filter <pat>       Only run tests matching pattern (pool:size:pvc:conc:profile:bs, * = wildcard)"
-      echo "  --exclude <pat>      Skip tests matching pattern (same format as --filter)"
+      echo "  --filter <pat>       Only run tests matching pattern (pool:size:pvc:conc:profile:bs, * = wildcard; repeatable)"
+      echo "  --exclude <pat>      Skip tests matching pattern (same format as --filter; repeatable)"
       echo "  --extra-sc <sc>      Include a pre-existing StorageClass in the test matrix (repeatable)"
       exit 0
       ;;
@@ -1106,12 +1106,23 @@ matches_pattern() {
   return 0
 }
 
+# True if the key matches any of the patterns that follow it.
+matches_any_pattern() {
+  local key="$1" pattern
+  shift
+  for pattern in "$@"; do
+    matches_pattern "${key}" "${pattern}" && return 0
+  done
+  return 1
+}
+
+# A test runs if it matches any --filter (or none was given) and no --exclude.
 should_run_test() {
   local key="$1"
-  if [[ -n "${FILTER_PATTERN}" ]] && ! matches_pattern "${key}" "${FILTER_PATTERN}"; then
+  if [[ ${#FILTER_PATTERNS[@]} -gt 0 ]] && ! matches_any_pattern "${key}" "${FILTER_PATTERNS[@]}"; then
     return 1
   fi
-  if [[ -n "${EXCLUDE_PATTERN}" ]] && matches_pattern "${key}" "${EXCLUDE_PATTERN}"; then
+  if [[ ${#EXCLUDE_PATTERNS[@]} -gt 0 ]] && matches_any_pattern "${key}" "${EXCLUDE_PATTERNS[@]}"; then
     return 1
   fi
   return 0

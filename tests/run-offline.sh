@@ -242,6 +242,22 @@ test_qd_sweep_dry_run() {
 }
 
 # -----------------------------------------------------------------------------
+# Two filters select four tests (three random-rw block sizes and db-oltp); two
+# excludes remove two of them.
+test_repeated_filter_and_exclude() {
+  echo "test_repeated_filter_and_exclude:"
+  local out
+  out=$(OC_SKIP_CLUSTER_CHECK=true ./04-run-tests.sh --dry-run \
+    --filter "rep3:small:150Gi:1:random-rw:*" \
+    --filter "rep3:small:150Gi:1:db-oltp:native" \
+    --exclude "*:*:*:*:random-rw:4k" \
+    --exclude "*:*:*:*:random-rw:64k" 2>&1) || true
+  echo "${out}" | grep -qE "Test permutations: +2$" \
+    || { _fail "$(echo "${out}" | grep 'Test permutations:' || echo 'no plan printed')"; return; }
+  _pass "every --filter and --exclude value applies"
+}
+
+# -----------------------------------------------------------------------------
 test_tune_sweep_dry_run() {
   echo "test_tune_sweep_dry_run:"
   local out
@@ -345,6 +361,7 @@ test_parse_tune_config_cephconfig_empty_value
 test_parse_tune_config_bigosd_mclock
 test_render_cstate_machineconfig
 test_qd_sweep_dry_run
+test_repeated_filter_and_exclude
 test_tune_sweep_dry_run
 test_tune_sweep_unknown_config
 test_tune_sweep_report_html

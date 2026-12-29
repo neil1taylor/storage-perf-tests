@@ -142,7 +142,7 @@ Filters use a 6-field colon-separated pattern: `pool:vm_size:pvc_size:concurrenc
 ./04-run-tests.sh --filter "*:small:150Gi:1:*:*" --dry-run
 ```
 
-Filters apply at two levels: entire VM groups are skipped when all their permutations are filtered out, and individual permutations within a group are skipped when they don't match. `--filter` and `--exclude` can be combined (both must pass for a test to run).
+Filters apply at two levels: entire VM groups are skipped when all their permutations are filtered out, and individual permutations within a group are skipped when they don't match. Both flags can be repeated and combined: a test runs if it matches any `--filter` and no `--exclude`.
 
 ### Comparative Reporting (`--compare`)
 
