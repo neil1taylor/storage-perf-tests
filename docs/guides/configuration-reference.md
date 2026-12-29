@@ -222,7 +222,7 @@ All VPC File SCs use one of two underlying VPC file share profiles:
 | `ibmc-vpc-file-regional-max-bandwidth` | rfs | auto | N/A | Requires IBM support allowlisting |
 | `ibmc-vpc-file-regional-max-bandwidth-sds` | rfs | auto | N/A | Requires IBM support allowlisting |
 
-**dp2 profile:** Standard VPC file shares. IOPS can be set as a fixed value in the StorageClass or left to scale with capacity. The dp2 profile enforces a max ratio of ~25 IOPS per GB — if the requested capacity is too small for the fixed IOPS, provisioning fails with `shares_profile_capacity_iops_invalid`.
+**dp2 profile:** Standard VPC file shares. IOPS can be set as a fixed value in the StorageClass or left to scale with capacity. The dp2 profile limits the IOPS of a file share by its size ([IBM Cloud file share profiles](https://cloud.ibm.com/docs/vpc?topic=vpc-file-storage-profiles), for example up to 1,000 IOPS for a share of 10 to 39 GB) — if the requested capacity is too small for the fixed IOPS, provisioning fails with `shares_profile_capacity_iops_invalid`.
 
 **rfs profile:** Regional file shares with cross-zone replication. Not available by default — requires opening an IBM support ticket for VPC allowlisting. Provisioning fails with `'rfs' profile is not accessible` until allowlisted.
 

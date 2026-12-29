@@ -200,8 +200,10 @@ After: VM Running, `datadisk` volume references the new PVC on
 
 ### 1. IBM Cloud File `dp2` profile size minimum
 
-The `dp2` profile enforces a maximum ~25 IOPS/GB ratio. The 3000-IOPS SC
-needs ≥120Gi, the 1000-IOPS SC needs ≥40Gi, the 500-IOPS SC needs ≥20Gi.
+The `dp2` profile limits the IOPS of a file share by its size (see
+[IBM Cloud file share profiles](https://cloud.ibm.com/docs/vpc?topic=vpc-file-storage-profiles)).
+The 3000-IOPS SC needs ≥120Gi, the 1000-IOPS SC needs ≥40Gi, the 500-IOPS SC
+needs ≥10Gi.
 If the source PVC is smaller than the target SC's minimum, CDI cannot
 provision the target PVC and the clone hangs in `CloneInProgress`. Either:
 
