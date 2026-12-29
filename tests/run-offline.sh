@@ -258,6 +258,18 @@ test_repeated_filter_and_exclude() {
 }
 
 # -----------------------------------------------------------------------------
+# An empty value (an unset variable in a wrapper) must not filter anything.
+test_empty_filter_is_ignored() {
+  echo "test_empty_filter_is_ignored:"
+  local out
+  out=$(OC_SKIP_CLUSTER_CHECK=true ./04-run-tests.sh --dry-run --quick \
+    --pool rep3 --filter "" --exclude "" 2>&1) || true
+  echo "${out}" | grep -qE "Test permutations: +4$" \
+    || { _fail "$(echo "${out}" | grep 'Test permutations:' || echo 'no plan printed')"; return; }
+  _pass "empty --filter and --exclude values are ignored"
+}
+
+# -----------------------------------------------------------------------------
 test_tune_sweep_dry_run() {
   echo "test_tune_sweep_dry_run:"
   local out
@@ -375,6 +387,7 @@ test_parse_tune_config_bigosd_mclock
 test_render_cstate_machineconfig
 test_qd_sweep_dry_run
 test_repeated_filter_and_exclude
+test_empty_filter_is_ignored
 test_tune_sweep_dry_run
 test_tune_sweep_unknown_config
 test_dry_run_estimate_counts_job_sections

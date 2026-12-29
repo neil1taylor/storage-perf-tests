@@ -170,7 +170,7 @@ The `--filter` and `--exclude` flags allow fine-grained test selection using a 6
 ./04-run-tests.sh --filter "*:small:*:*:*:*" --exclude "*:*:*:*:db-oltp:*"
 ```
 
-Give each flag once: if you repeat one, only the last value is used. `--exclude` takes precedence over `--filter`. When `--filter` is specified, only matching tests run; when only `--exclude` is specified, all tests except matches run.
+You can give either flag more than once: a test runs if it matches any `--filter` and no `--exclude`. When `--filter` is specified, only matching tests run; when only `--exclude` is specified, all tests except matches run.
 
 Filtered tests still respect the group lifecycle — VMs are created only if at least one permutation in the group passes the filter. If all permutations in a group are filtered out, the group is skipped entirely.
 
