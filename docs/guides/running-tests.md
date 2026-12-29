@@ -227,7 +227,7 @@ Use this to verify your flags before committing to a long run.
 ./04-run-tests.sh --exclude "ibmc-vpc-file*:*:*:*:*:*"
 ```
 
-The `--filter` and `--exclude` flags use a 6-field colon-separated pattern: `pool:vm_size:pvc_size:concurrency:profile:block_size`. Use `*` as a wildcard for any field. Give each flag once: if you repeat one, only the last value is used. `--exclude` takes precedence over `--filter`.
+The `--filter` and `--exclude` flags use a 6-field colon-separated pattern: `pool:vm_size:pvc_size:concurrency:profile:block_size`. Use `*` as a wildcard for any field. You can give either flag more than once: a test runs if it matches any `--filter` and no `--exclude`.
 
 ### Resuming an Interrupted Run
 
