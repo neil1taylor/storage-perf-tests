@@ -8,7 +8,7 @@ This guide explains the latency patterns observed across storage backends in the
 
 The patterns described here are based on random 4k I/O (the `random-rw` profile with 4k block size), which is the most latency-sensitive workload and the standard benchmark for storage comparison.
 
-The figures come from two ranking runs held in the suite: [27 February 2026](../examples/ranking-report-example.html), which covers every backend on this page, and [28 February 2026](../ranking-perf-20260228-164717.html), which covers the ODF pools. Each test used one VM (4 vCPU, 8 GiB) with a 150 GiB disk, a queue depth of 32, four fio jobs and a 60-second run. Where a range is given for an ODF pool, it spans both runs. Other clusters, sizes and VM counts give other figures.
+The figures come from two ranking runs held in the suite: [27 February 2026](../examples/ranking-report-example.html), which covers every backend on this page, and 28 February 2026, which covers the ODF pools and whose report is not published. Each test used one VM (4 vCPU, 8 GiB) with a 150 GiB disk, a queue depth of 32, four fio jobs and a 60-second run. Where a range is given for an ODF pool, it spans both runs. Other clusters, sizes and VM counts give other figures.
 
 ## By the end of this guide you will
 
@@ -214,4 +214,4 @@ A PVC binds quickly from the pool, because no new file share has to be created.
 - Ceph pools: [https://docs.ceph.com/en/latest/rados/operations/pools/](https://docs.ceph.com/en/latest/rados/operations/pools/)
 - fio documentation: [https://fio.readthedocs.io/en/latest/fio_doc.html](https://fio.readthedocs.io/en/latest/fio_doc.html)
 - KubeVirt user guide: [https://kubevirt.io/user-guide/](https://kubevirt.io/user-guide/)
-- The latency, IOPS and throughput figures: [ranking run of 27 February 2026](../examples/ranking-report-example.html) and [ranking run of 28 February 2026](../ranking-perf-20260228-164717.html)
+- The latency, IOPS and throughput figures: [ranking run of 27 February 2026](../examples/ranking-report-example.html) and the ranking run of 28 February 2026, whose report is not published
